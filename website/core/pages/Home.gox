@@ -27,6 +27,12 @@ var commands = []command{
 }
 
 export component Home(nav *router.Nav) {
+    nav.SetMeta("description", "Write web apps in Go. GoVex compiles .gox components into one binary, keeps state on the server and updates the page over a WebSocket.")
+    nav.SetProperty("og:title", "GoVex, web apps written in Go")
+    nav.SetProperty("og:description", "Write the whole web app in Go. One binary, state on the server, and no Node.js to install.")
+    nav.SetProperty("og:image", "https://govex-website.onrender.com/social.png")
+    nav.SetProperty("og:type", "website")
+    nav.SetCanonical("https://govex-website.onrender.com/")
     return (
         <div>
             <section style={theme.Hero}>

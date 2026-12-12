@@ -12,6 +12,15 @@ export component Docs(nav *router.Nav, slug string) {
     guide, prev, next, ok := guides.Find(slug)
     nav.SetTitle(guide.Title)
 
+    if ok {
+        nav.SetMeta("description", guide.Summary)
+        nav.SetProperty("og:title", guide.Title + " | GoVex Docs")
+        nav.SetProperty("og:description", guide.Summary)
+        nav.SetProperty("og:image", "https://govex-website.onrender.com/social.png")
+        nav.SetProperty("og:type", "article")
+        nav.SetCanonical("https://govex-website.onrender.com/docs/" + guide.Slug)
+    }
+
     return (
         <div>
             @go(if !ok {
