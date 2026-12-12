@@ -1073,6 +1073,7 @@ func splitWSPath(raw string) (string, string) {
 	if raw == "" {
 		return "/", ""
 	}
+	raw, _, _ = strings.Cut(raw, "#")
 	pathPart, queryPart, hasQ := strings.Cut(raw, "?")
 	if pathPart == "" {
 		pathPart = "/"
