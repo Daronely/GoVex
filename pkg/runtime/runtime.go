@@ -86,7 +86,7 @@ func NewContext() *Context {
 }
 
 // BeginRender marks the start of a render pass so unused child instances can be pruned afterward
-// and per-render dynamic style rules and event handlers start fresh.
+// and per-render dynamic style rules, event handlers and input binders start fresh.
 func (c *Context) BeginRender() {
 	if c == nil {
 		return
@@ -97,6 +97,7 @@ func (c *Context) BeginRender() {
 		entry.seen = false
 	}
 	c.Handlers = make(map[string]func(args []any))
+	c.Binders = make(map[string]func(val string))
 	c.styleRules = make(map[string]string)
 	c.styleOrder = nil
 	c.evtSeq = 0
@@ -289,7 +290,9 @@ func bindKey(scope, name string) string {
 	return name + "@" + strconv.FormatUint(h.Sum64(), 36)
 }
 
-// RegisterBinder registers a state setter for an `<input bind={...}>` field of the active component.
+// RegisterBinder registers a state setter for an `<input bind={...}>` field rendered in the active pass of the
+// active component. Like handlers, binders are cleared by BeginRender, so only inputs present in the latest
+// render accept SetBind.
 func (c *Context) RegisterBinder(name string, setter func(val string)) {
 	if c == nil {
 		return
@@ -309,8 +312,9 @@ func (c *Context) RegisterBinder(name string, setter func(val string)) {
 	}
 }
 
-// SetBind updates a bound state field from client input. name is the field's BindKey. A plain state
-// name also works while exactly one mounted component binds it, which keeps tests readable.
+// SetBind updates a bound state field from client input. name is the field's BindKey; a plain state name
+// also works while exactly one mounted component binds it, which keeps tests readable. It returns false
+// when no input bound to name was rendered in the latest pass.
 func (c *Context) SetBind(name, val string) bool {
 	if c == nil {
 		return false

@@ -14,12 +14,13 @@ type scopeCounter struct {
 }
 
 func newScopeCounter(ctx *Context) Component {
-	c := &scopeCounter{ctx: ctx}
-	ctx.RegisterBinder("query", func(v string) { c.query = v })
-	return c
+	return &scopeCounter{ctx: ctx}
 }
 
 func (c *scopeCounter) Render(w io.Writer) error {
+	// Binders are registered during the render pass, like the compiler emits them, so they
+	// belong to the scope of the component that renders the input.
+	c.ctx.RegisterBinder("query", func(v string) { c.query = v })
 	id := c.ctx.NextEventID()
 	c.ctx.RegisterHandler(id, func([]any) { c.n++ })
 	_, err := fmt.Fprintf(w, "<b id=%q bind=%q>%d%s</b>", id, c.ctx.BindKey("query"), c.n, c.query)
