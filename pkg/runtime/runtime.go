@@ -100,7 +100,6 @@ func (c *Context) BeginRender() {
 	c.Binders = make(map[string]func(val string))
 	c.styleRules = make(map[string]string)
 	c.styleOrder = nil
-	c.evtSeq = 0
 	c.Status = 0
 	c.pageHead = nil
 	c.outletStack = nil

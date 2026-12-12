@@ -247,11 +247,15 @@
         return;
       }
 
+      if (typeof msg.ack === "number" && msg.ack > lastAck) {
+        lastAck = msg.ack;
+        clearPendingThroughAck();
+      }
+      if (msg.type === "ack") {
+        return;
+      }
+
       if (msg.type === "patch") {
-        if (typeof msg.ack === "number" && msg.ack > lastAck) {
-          lastAck = msg.ack;
-          clearPendingThroughAck();
-        }
         const applyPatch = () => {
           if (typeof msg.title === "string" && msg.title !== "" && document.title !== msg.title) {
             document.title = msg.title;

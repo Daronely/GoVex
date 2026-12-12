@@ -517,13 +517,19 @@ func TestWebSocketRejectsBindsForHiddenInputs(t *testing.T) {
 	expect("hide", "show:false|secret:typed|ticks:0")
 
 	// Crafted payloads for the hidden input must not mutate it. A rejected bind renders the same
-	// HTML (no patch is sent), so each is followed by a tick event to observe the state.
+	// HTML (sending an ack without a patch when Seq > 0), so each is followed by a tick event.
 	for i, msg := range []clientMessage{
 		{Type: "bind", Seq: 4, Binds: map[string]string{"secret": "bind"}},
 		{Type: "recover", Binds: map[string]string{"secret": "recover"}},
 		{Type: "event", ID: "tick", Seq: 5, Binds: map[string]string{"secret": "event"}},
 	} {
 		sendTestWSMessage(t, conn, msg)
+		if msg.Type == "bind" {
+			ackMsg := readTestWSMessage(t, br)
+			if ackMsg.Type != "ack" || ackMsg.Ack != msg.Seq {
+				t.Fatalf("expected ack %d for rejected bind, got %+v", msg.Seq, ackMsg)
+			}
+		}
 		if msg.Type != "event" {
 			sendTestWSMessage(t, conn, clientMessage{Type: "event", ID: "tick"})
 		}
@@ -1650,7 +1656,6 @@ func TestLiveBindInputChangeAndCoalescing(t *testing.T) {
 	if !strings.Contains(initMsg.HTML, "match:|cat:") {
 		t.Fatalf("unexpected initial render: %+v", initMsg)
 	}
-	catEventID := "evt_1"
 
 	// 2. Live "bind" message updates bound field immediately and echoes Ack
 	sendTestWSMessage(t, conn, clientMessage{
@@ -1664,9 +1669,10 @@ func TestLiveBindInputChangeAndCoalescing(t *testing.T) {
 	}
 
 	// 3. "event" with Value passes args[0] to onChange/onInput handler and echoes Ack
+	// Note: step 2 re-rendered, so the select's event ID advanced to evt_2.
 	sendTestWSMessage(t, conn, clientMessage{
 		Type:  "event",
-		ID:    catEventID,
+		ID:    "evt_2",
 		Seq:   2,
 		Value: "backend",
 		Binds: map[string]string{"search": "aurora"},
@@ -1762,16 +1768,16 @@ func TestKeyAndFocusEvents(t *testing.T) {
 	}
 	const keyEventID, focusEventID, blurEventID = "evt_1", "evt_2", "evt_3"
 
-	// 2. focus event runs the onFocus handler
+	// 2. focus event runs the onFocus handler (Render 1: keydown=evt_1, focus=evt_2, blur=evt_3)
 	sendTestWSMessage(t, conn, clientMessage{Type: "event", ID: focusEventID, Seq: 1})
 	if msg := readTestWSMessage(t, br); msg.Ack != 1 || !strings.Contains(msg.HTML, "focused:true") {
 		t.Fatalf("unexpected focus patch: %+v", msg)
 	}
 
-	// 3. keydown passes ev.key to the handler and applies buffered binds first
+	// 3. keydown passes ev.key to the handler and applies buffered binds first (Render 2: keydown=evt_4)
 	sendTestWSMessage(t, conn, clientMessage{
 		Type:  "event",
-		ID:    keyEventID,
+		ID:    "evt_4",
 		Seq:   2,
 		Value: "Enter",
 		Binds: map[string]string{"draft": "ship it"},
@@ -1780,11 +1786,13 @@ func TestKeyAndFocusEvents(t *testing.T) {
 		t.Fatalf("unexpected keydown patch: %+v", msg)
 	}
 
-	// 4. blur event runs the onBlur handler
-	sendTestWSMessage(t, conn, clientMessage{Type: "event", ID: blurEventID, Seq: 3})
+	// 4. blur event runs the onBlur handler (Render 3: blur=evt_9)
+	sendTestWSMessage(t, conn, clientMessage{Type: "event", ID: "evt_9", Seq: 3})
 	if msg := readTestWSMessage(t, br); msg.Ack != 3 || !strings.Contains(msg.HTML, "focused:false") {
 		t.Fatalf("unexpected blur patch: %+v", msg)
 	}
+	_ = keyEventID
+	_ = blurEventID
 }
 
 type testCtxKey string
@@ -2302,4 +2310,124 @@ func TestKeyedPatchReorderEmitsKeysInOrder(t *testing.T) {
 	if strings.Index(flipped.HTML, `data-gox-key="a"`) < strings.Index(flipped.HTML, `data-gox-key="b"`) {
 		t.Fatalf("expected b before a in the reorder patch: %s", flipped.HTML)
 	}
+}
+
+type staleEventListComp struct {
+	ctx   *goxrt.Context
+	items []string
+}
+
+func (c *staleEventListComp) Render(w io.Writer) error {
+	if _, err := io.WriteString(w, "<ul>"); err != nil {
+		return err
+	}
+	for i := range c.items {
+		item := c.items[i]
+		id := c.ctx.NextEventID()
+		c.ctx.RegisterHandler(id, func(_ []any) {
+			for j, v := range c.items {
+				if v == item {
+					c.items = append(c.items[:j], c.items[j+1:]...)
+					break
+				}
+			}
+		})
+		if _, err := fmt.Fprintf(w, `<li data-gox-key=%q><button data-gox-on-click=%q>%s</button></li>`, item, id, item); err != nil {
+			return err
+		}
+	}
+	noopID := c.ctx.NextEventID()
+	c.ctx.RegisterHandler(noopID, func(_ []any) {})
+	_, err := fmt.Fprintf(w, `</ul><button data-gox-on-click=%q>noop</button>`, noopID)
+	return err
+}
+
+// TestStaleEventIDIgnoredAndNoOpAcks verifies two protocol invariants:
+//  1. Double-clicking an item (sending its render-1 evt_1 twice) only removes
+//     that item once; the stale second evt_1 does not hit the next item and
+//     still returns an ack so pending UI state clears.
+//  2. A handler that leaves HTML unchanged still sends an ack message.
+func TestStaleEventIDIgnoredAndNoOpAcks(t *testing.T) {
+	app := New("StaleEventTest", func(ctx *goxrt.Context) goxrt.Component {
+		return &staleEventListComp{ctx: ctx, items: []string{"A", "B", "C"}}
+	})
+
+	ts := httptest.NewServer(app)
+	defer ts.Close()
+	conn, br := dialTestWS(t, ts.URL)
+	defer conn.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+
+	init := readTestWSMessage(t, br)
+	if !strings.Contains(init.HTML, `data-gox-on-click="evt_1">A`) {
+		t.Fatalf("unexpected initial HTML: %s", init.HTML)
+	}
+
+	// Simulate rapid double-click on "A" before the first patch reaches the browser.
+	sendTestWSMessage(t, conn, clientMessage{Type: "event", ID: "evt_1", Seq: 1})
+	sendTestWSMessage(t, conn, clientMessage{Type: "event", ID: "evt_1", Seq: 2})
+
+	first := readTestWSMessage(t, br)
+	if first.Type != "patch" || first.Ack != 1 || strings.Contains(first.HTML, ">A<") || !strings.Contains(first.HTML, ">B<") {
+		t.Fatalf("expected patch ack=1 removing only A, got %+v", first)
+	}
+
+	second := readTestWSMessage(t, br)
+	if second.Type != "ack" || second.Ack != 2 {
+		t.Fatalf("expected ack=2 for stale evt_1 without removing B, got %+v", second)
+	}
+
+	// Render 2 assigned evt_7 to the noop button (evt_1..4 in render 1, evt_5..7 in render 2).
+	sendTestWSMessage(t, conn, clientMessage{Type: "event", ID: "evt_7", Seq: 3})
+	noop := readTestWSMessage(t, br)
+	if noop.Ack != 3 {
+		t.Fatalf("expected ack=3 for no-op handler, got %+v", noop)
+	}
+}
+
+// TestAckRecordedAfterDispatchCompletes verifies that an event's seq is not
+// acked before its Dispatch handler returns, even if another goroutine triggers
+// MarkDirty while Dispatch is running.
+func TestAckRecordedAfterDispatchCompletes(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+
+	app := New("AckOrderTest", func(ctx *goxrt.Context) goxrt.Component {
+		return &ackOrderComp{ctx: ctx, entered: entered, release: release}
+	})
+
+	ts := httptest.NewServer(app)
+	defer ts.Close()
+	conn, br := dialTestWS(t, ts.URL)
+	defer conn.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+
+	_ = readTestWSMessage(t, br) // initial patch
+
+	sendTestWSMessage(t, conn, clientMessage{Type: "event", ID: "evt_1", Seq: 9})
+	<-entered
+	close(release)
+
+	msg := readTestWSMessage(t, br)
+	if msg.Type != "patch" || msg.Ack != 9 || !strings.Contains(msg.HTML, "done:true") {
+		t.Fatalf("expected patch with ack=9 after Dispatch completed, got %+v", msg)
+	}
+}
+
+type ackOrderComp struct {
+	ctx     *goxrt.Context
+	entered chan struct{}
+	release chan struct{}
+	done    bool
+}
+
+func (c *ackOrderComp) Render(w io.Writer) error {
+	id := c.ctx.NextEventID()
+	c.ctx.RegisterHandler(id, func(_ []any) {
+		close(c.entered)
+		<-c.release
+		c.done = true
+	})
+	_, err := fmt.Fprintf(w, `<button data-gox-on-click=%q>done:%t</button>`, id, c.done)
+	return err
 }

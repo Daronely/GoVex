@@ -845,6 +845,7 @@ type wsSession struct {
 	pendingURL       string
 	pendingReplace   bool
 	lastAckSeq       atomic.Uint64
+	lastSentAck      uint64
 	bindMu           sync.Mutex
 	pendingBinds     map[string]string
 	pendingBindSeq   uint64
@@ -1179,7 +1180,6 @@ func (s *wsSession) handleEvent(msg clientMessage) {
 	if msg.Seq > s.workerAppliedSeq {
 		s.workerAppliedSeq = msg.Seq
 	}
-	s.recordAck(msg.Seq)
 
 	if msg.Type == "recover" {
 		// Only inputs rendered in the latest pass accept binds. A recovered value can reveal another bound
@@ -1194,6 +1194,7 @@ func (s *wsSession) handleEvent(msg clientMessage) {
 			}
 			unapplied = next
 		}
+		s.recordAck(msg.Seq)
 		s.pushPatch()
 		return
 	}
@@ -1201,7 +1202,32 @@ func (s *wsSession) handleEvent(msg clientMessage) {
 	if msg.Value != nil {
 		args = []any{msg.Value}
 	}
-	s.rtCtx.Dispatch(msg.ID, args)
+	var dispatched bool
+	s.rtCtx.Batch(func() {
+		dispatched = s.rtCtx.Dispatch(msg.ID, args)
+		s.recordAck(msg.Seq)
+	})
+	if !dispatched {
+		s.flushAck()
+	}
+}
+
+func (s *wsSession) flushAck() {
+	s.renderMu.Lock()
+	defer s.renderMu.Unlock()
+	s.flushAckLocked()
+}
+
+func (s *wsSession) flushAckLocked() {
+	ack := s.lastAckSeq.Load()
+	if ack == 0 || ack <= s.lastSentAck {
+		return
+	}
+	s.lastSentAck = ack
+	s.sendJSON(serverMessage{
+		Type: "ack",
+		Ack:  ack,
+	})
 }
 
 // applyBinds sets each bound field whose input was rendered in the latest pass and returns the binds
@@ -1289,6 +1315,7 @@ func (s *wsSession) pushPatch() {
 	s.lastPath = curPath
 
 	if nextHTML == s.lastHTML && nextCSS == s.lastCSS && nextTitle == s.lastTitle && nextHead == s.lastHead && navURL == "" {
+		s.flushAckLocked()
 		return
 	}
 	s.lastHTML = nextHTML
@@ -1298,6 +1325,9 @@ func (s *wsSession) pushPatch() {
 		Ack:  s.lastAckSeq.Load(),
 		HTML: nextHTML,
 		Nav:  isNav,
+	}
+	if msg.Ack > s.lastSentAck {
+		s.lastSentAck = msg.Ack
 	}
 	if nextCSS != s.lastCSS {
 		s.lastCSS = nextCSS
