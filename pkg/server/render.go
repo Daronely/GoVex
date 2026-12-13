@@ -3,6 +3,8 @@ package server
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"html"
 	"io"
@@ -129,6 +131,14 @@ func (a *App) docLang() string {
 		return "en"
 	}
 	return a.Lang
+}
+
+func ssrDigest(htmlBody, dynCSS, docTitle, pageHead string) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "%d\x00%s\x00%d\x00%s\x00%d\x00%s\x00%d\x00%s",
+		len(htmlBody), htmlBody, len(dynCSS), dynCSS, len(docTitle), docTitle, len(pageHead), pageHead)
+	sum := h.Sum(nil)
+	return hex.EncodeToString(sum[:12])
 }
 
 const goxHeadMarker = "<!--gox-head-->"
@@ -284,6 +294,8 @@ func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
 	rootAttr += ` data-gox-state="connecting"`
 
 	pageHead := mergeHeadHTML(a.HeadHTML, ctx.CurrentHeadTags())
+	digest := ssrDigest(strings.ToValidUTF8(body.String(), "\uFFFD"), dynCSS, docTitle, pageHead)
+
 	extraHead := ""
 	if strings.TrimSpace(pageHead) != "" {
 		extraHead = "\n  " + renderManagedHead(pageHead)
@@ -317,7 +329,7 @@ func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
 <body>
   <div id="gox-root"%s>%s</div>
   <div id="gox-route-live-region" class="gox-visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
-  <script src="/_gox/client.js"></script>
+  <script src="/_gox/client.js" data-gox-ssr="%s"></script>
 </body>
-</html>`, html.EscapeString(a.docLang()), html.EscapeString(docTitle), extraHead, escapeStyleContent(css), escapeStyleContent(dynCSS), rootAttr, body.Bytes())
+</html>`, html.EscapeString(a.docLang()), html.EscapeString(docTitle), extraHead, escapeStyleContent(css), escapeStyleContent(dynCSS), rootAttr, body.Bytes(), digest)
 }
