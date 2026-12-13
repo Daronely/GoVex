@@ -17,6 +17,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/newoxanamerym/GoVex/internal/diag"
@@ -72,8 +74,48 @@ func NewBuilder(projectDir string) (*Builder, error) {
 }
 
 // CompileGox scans ProjectDir for `.gox` files and compiles only those whose content changed.
+type goxTask struct {
+	path string
+	opts vex.Options
+	data []byte
+	hash string
+}
+
+func runWorkerPool(n int, fn func(int)) {
+	if n <= 1 {
+		for i := 0; i < n; i++ {
+			fn(i)
+		}
+		return
+	}
+	workers := runtime.GOMAXPROCS(0)
+	if workers < 1 {
+		workers = 1
+	}
+	if workers > n {
+		workers = n
+	}
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for w := 0; w < workers; w++ {
+		go func() {
+			defer wg.Done()
+			for {
+				idx := int(next.Add(1) - 1)
+				if idx >= n {
+					return
+				}
+				fn(idx)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
 func (b *Builder) CompileGox() (compiled int, skipped int, elapsed time.Duration, err error) {
 	start := time.Now()
+	var tasks []goxTask
 	err = b.walkGox(func(path string, opts vex.Options) error {
 		data, err := os.ReadFile(path)
 		if err != nil {
@@ -81,28 +123,49 @@ func (b *Builder) CompileGox() (compiled int, skipped int, elapsed time.Duration
 		}
 		sum := sha256.Sum256(data)
 		hash := hex.EncodeToString(sum[:])
-
 		if b.hashes[path] == hash {
 			skipped++
 			return nil
 		}
-
-		if _, err := vex.CompileFile(path, b.GenDir, opts); err != nil {
-			return err
-		}
-		if astFile, parseErr := parser.Parse(string(data)); parseErr == nil {
-			lintOpts := opts
-			lintOpts.SourceFile = path
-			for _, w := range vex.Lint(astFile, lintOpts) {
-				fmt.Printf("  %s %s\n", Yellow("⚠"), Yellow(w.Format()))
-			}
-		}
-		b.hashes[path] = hash
-		compiled++
+		tasks = append(tasks, goxTask{path: path, opts: opts, data: data, hash: hash})
 		return nil
 	})
+	if err != nil {
+		return compiled, skipped, time.Since(start), err
+	}
+
+	type compileResult struct {
+		warnings []string
+		err      error
+	}
+	results := make([]compileResult, len(tasks))
+	runWorkerPool(len(tasks), func(i int) {
+		t := tasks[i]
+		if _, err := vex.CompileFile(t.path, b.GenDir, t.opts); err != nil {
+			results[i].err = err
+			return
+		}
+		if astFile, parseErr := parser.Parse(string(t.data)); parseErr == nil {
+			lintOpts := t.opts
+			lintOpts.SourceFile = t.path
+			for _, w := range vex.Lint(astFile, lintOpts) {
+				results[i].warnings = append(results[i].warnings, w.Format())
+			}
+		}
+	})
+
+	for i, res := range results {
+		for _, w := range res.warnings {
+			fmt.Printf("  %s %s\n", Yellow("⚠"), Yellow(w))
+		}
+		if res.err != nil {
+			return compiled, skipped, time.Since(start), res.err
+		}
+		b.hashes[tasks[i].path] = tasks[i].hash
+		compiled++
+	}
 	elapsed = time.Since(start)
-	return compiled, skipped, elapsed, err
+	return compiled, skipped, elapsed, nil
 }
 
 // Check validates project sources with Vex without writing generated files or running Go.
@@ -110,37 +173,63 @@ func (b *Builder) Check() (int, error) {
 	if err := b.validateGoFiles(); err != nil {
 		return 0, err
 	}
-	checked := 0
-	var fileErrors []error
-	err := b.walkGox(func(path string, opts vex.Options) error {
+	var tasks []goxTask
+	walkErr := b.walkGox(func(path string, opts vex.Options) error {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
-		file, err := parser.Parse(string(data))
-		if err != nil {
-			fileErrors = append(fileErrors, fmt.Errorf("vex parse %s: %w", path, err))
-			return nil
-		}
-		opts.SourceFile, opts.SourceDir = path, filepath.Dir(path)
-		opts.PackageName = vex.EffectiveModuleName(path, file.Module, opts.ModFile)
-		if _, err := vex.Compile(file, opts); err != nil {
-			fileErrors = append(fileErrors, fmt.Errorf("vex compile %s: %w", path, err))
-			return nil
-		}
-		for _, w := range vex.Lint(file, opts) {
-			fmt.Printf("  %s %s\n", Yellow("⚠"), Yellow(w.Format()))
-		}
-		checked++
+		tasks = append(tasks, goxTask{path: path, opts: opts, data: data})
 		return nil
 	})
+
+	type checkResult struct {
+		warnings []string
+		err      error
+		ok       bool
+	}
+	results := make([]checkResult, len(tasks))
+	runWorkerPool(len(tasks), func(i int) {
+		t := tasks[i]
+		file, err := parser.Parse(string(t.data))
+		if err != nil {
+			results[i].err = fmt.Errorf("vex parse %s: %w", t.path, err)
+			return
+		}
+		opts := t.opts
+		opts.SourceFile, opts.SourceDir = t.path, filepath.Dir(t.path)
+		opts.PackageName = vex.EffectiveModuleName(t.path, file.Module, opts.ModFile)
+		if _, err := vex.Compile(file, opts); err != nil {
+			results[i].err = fmt.Errorf("vex compile %s: %w", t.path, err)
+			return
+		}
+		for _, w := range vex.Lint(file, opts) {
+			results[i].warnings = append(results[i].warnings, w.Format())
+		}
+		results[i].ok = true
+	})
+
+	checked := 0
+	var fileErrors []error
+	for _, res := range results {
+		for _, w := range res.warnings {
+			fmt.Printf("  %s %s\n", Yellow("⚠"), Yellow(w))
+		}
+		if res.err != nil {
+			fileErrors = append(fileErrors, res.err)
+			continue
+		}
+		if res.ok {
+			checked++
+		}
+	}
 	if len(fileErrors) > 0 {
-		return checked, errors.Join(append(fileErrors, err)...)
+		return checked, errors.Join(append(fileErrors, walkErr)...)
 	}
-	if err == nil && !b.HasCustomMain {
-		_, err = b.loadEntrypoint()
+	if walkErr == nil && !b.HasCustomMain {
+		_, walkErr = b.loadEntrypoint()
 	}
-	return checked, err
+	return checked, walkErr
 }
 
 // walkGox visits sources in the same scope and module context for check and build.
@@ -739,10 +828,41 @@ func localGoXRepoExists(root string) bool {
 	return true
 }
 
+var (
+	sdkStampOnce sync.Once
+	sdkStampHex  string
+)
+
+func embeddedSDKStamp() string {
+	sdkStampOnce.Do(func() {
+		h := sha256.New()
+		fmt.Fprintf(h, "go=%s\n", sdkMinGoVersion)
+		_ = fs.WalkDir(goxpkg.EmbeddedSDK, ".", func(p string, d fs.DirEntry, err error) error {
+			if err != nil || p == "." || d.IsDir() {
+				return err
+			}
+			data, rErr := fs.ReadFile(goxpkg.EmbeddedSDK, p)
+			if rErr != nil {
+				return rErr
+			}
+			fmt.Fprintf(h, "%s:%d\n", p, len(data))
+			h.Write(data)
+			return nil
+		})
+		sdkStampHex = hex.EncodeToString(h.Sum(nil))
+	})
+	return sdkStampHex
+}
+
 // extractEmbeddedSDK materializes the bundled GoX runtime/server/styles SDK into `.gox/_sdk/`
 // so a precompiled `gox` binary works standalone on any machine without the GoX source repo.
 func (b *Builder) extractEmbeddedSDK() error {
 	sdkRoot := filepath.Join(b.WorkDir, "_sdk")
+	stampPath := filepath.Join(sdkRoot, ".sdk-stamp")
+	stamp := embeddedSDKStamp()
+	if existing, err := os.ReadFile(stampPath); err == nil && string(existing) == stamp {
+		return nil
+	}
 	if err := os.MkdirAll(sdkRoot, 0o755); err != nil {
 		return err
 	}
@@ -751,7 +871,7 @@ func (b *Builder) extractEmbeddedSDK() error {
 		return err
 	}
 
-	return fs.WalkDir(goxpkg.EmbeddedSDK, ".", func(path string, d fs.DirEntry, walkErr error) error {
+	if err := fs.WalkDir(goxpkg.EmbeddedSDK, ".", func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -770,7 +890,10 @@ func (b *Builder) extractEmbeddedSDK() error {
 			return err
 		}
 		return writeIfChanged(dest, data)
-	})
+	}); err != nil {
+		return err
+	}
+	return writeIfChanged(stampPath, []byte(stamp))
 }
 
 func detectGoXRepoRoot() string {
