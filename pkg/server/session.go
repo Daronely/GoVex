@@ -72,8 +72,10 @@ type wsSession struct {
 	updNotify        chan struct{} // Wakes the session worker when ctx.Update callbacks are queued
 	renderMu         sync.Mutex
 	lastHTML         string
-	partial          bool  // The browser can rebuild the page from a partial patch
-	gen              int64 // Version of lastHTML; only the session worker changes it
+	ssrHash          string // SSR digest sent by client.js on initial connect to skip redundant HTML
+	clientSynced     bool   // True once client.js holds server-exact pageHTML for splitPatch
+	partial          bool   // The browser can rebuild the page from a partial patch
+	gen              int64  // Version of lastHTML; only the session worker changes it
 	genHandlers      []genHandlerEntry
 	lastCSS          string
 	lastTitle        string
@@ -171,6 +173,7 @@ func (a *App) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 	// Asked for by client.js, because a tab opened before an upgrade still runs the old one.
 	sess.partial = r.URL.Query().Get("partial") == "1"
+	sess.ssrHash = r.URL.Query().Get("ssr")
 	sess.rtCtx.ReqCtx = ctx
 	sess.rtCtx.Bridge = sess
 	sess.rtCtx.OnUpdate = sess.queueUpdate
