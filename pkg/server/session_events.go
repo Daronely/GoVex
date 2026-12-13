@@ -75,7 +75,10 @@ func (s *wsSession) handleEvent(msg clientMessage) {
 		return
 	}
 
-	unapplied := s.applyBinds(msg.Binds)
+	var unapplied map[string]string
+	if msg.Seq == 0 || msg.Seq > s.workerAppliedSeq {
+		unapplied = s.applyBinds(msg.Binds)
+	}
 
 	if msg.Seq > s.workerAppliedSeq {
 		s.workerAppliedSeq = msg.Seq

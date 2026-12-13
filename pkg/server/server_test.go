@@ -3198,3 +3198,46 @@ func TestApplyHeadReconcilesWithoutClearingExistingStylesheets(t *testing.T) {
 		}
 	}
 }
+
+func TestHandleEventSkipsStaleBindsAfterCoalescedBind(t *testing.T) {
+	app := New("StaleBindTest", func(ctx *goxrt.Context) goxrt.Component {
+		return &rapidClickCounterComp{ctx: ctx}
+	})
+	rtCtx := goxrt.NewContext()
+	currentVal := "new"
+	rtCtx.RegisterBinder("bind_1", func(v string) {
+		currentVal = v
+	})
+
+	sess := &wsSession{
+		app:              app,
+		ws:               &wsConn{conn: &discardConn{}},
+		rtCtx:            rtCtx,
+		workerAppliedSeq: 10,
+		gen:              1,
+	}
+
+	// Older event (seq 9) must not overwrite newer coalesced bind (seq 10).
+	sess.handleEvent(clientMessage{
+		Type:  "event",
+		ID:    "evt_missing",
+		Gen:   1,
+		Seq:   9,
+		Binds: map[string]string{"bind_1": "stale"},
+	})
+	if currentVal != "new" {
+		t.Fatalf("stale event seq 9 overwrote bound value: got %q, want %q", currentVal, "new")
+	}
+
+	// Newer event (seq 11) updates the bound value.
+	sess.handleEvent(clientMessage{
+		Type:  "event",
+		ID:    "evt_missing",
+		Gen:   1,
+		Seq:   11,
+		Binds: map[string]string{"bind_1": "fresh"},
+	})
+	if currentVal != "fresh" {
+		t.Fatalf("newer event seq 11 did not update bound value: got %q, want %q", currentVal, "fresh")
+	}
+}

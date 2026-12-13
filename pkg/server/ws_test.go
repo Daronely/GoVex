@@ -1164,3 +1164,35 @@ func TestAppWSCompressionNegotiatesPermessageDeflate(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckSameOriginRequiresMatchingScheme(t *testing.T) {
+	reqHTTPS := httptest.NewRequest(http.MethodGet, "https://app.example.com/_gox/ws", nil)
+	reqHTTPS.Host = "app.example.com"
+	reqHTTPS.Header.Set("Origin", "http://app.example.com")
+	if checkSameOrigin(reqHTTPS) {
+		t.Fatal("checkSameOrigin accepted http:// Origin on https request")
+	}
+
+	reqHTTPS.Header.Set("Origin", "https://app.example.com")
+	if !checkSameOrigin(reqHTTPS) {
+		t.Fatal("checkSameOrigin rejected matching https:// Origin")
+	}
+
+	app := New("Test", func(ctx *goxrt.Context) goxrt.Component {
+		return &staticTextComp{html: "<p>hi</p>"}
+	})
+	app.TrustProxy = true
+
+	proxied := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8080/_gox/ws", nil)
+	proxied.Header.Set("X-Forwarded-Host", "app.example.com")
+	proxied.Header.Set("X-Forwarded-Proto", "https")
+	proxied.Header.Set("Origin", "http://app.example.com")
+	if app.checkSameOrigin(proxied) {
+		t.Fatal("App.checkSameOrigin accepted http:// Origin when X-Forwarded-Proto is https")
+	}
+
+	proxied.Header.Set("Origin", "https://app.example.com")
+	if !app.checkSameOrigin(proxied) {
+		t.Fatal("App.checkSameOrigin rejected matching https:// Origin behind trusted proxy")
+	}
+}

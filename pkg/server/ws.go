@@ -45,12 +45,16 @@ func checkSameOrigin(r *http.Request) bool {
 	if !ok {
 		return false
 	}
-	return strings.EqualFold(u.Host, r.Host)
+	reqScheme := "http"
+	if r.TLS != nil || (r.URL != nil && strings.EqualFold(r.URL.Scheme, "https")) {
+		reqScheme = "https"
+	}
+	return strings.EqualFold(u.Scheme, reqScheme) && strings.EqualFold(u.Host, r.Host)
 }
 
 // checkSameOrigin is checkSameOrigin for an App: behind a trusted reverse
-// proxy the public host arrives in X-Forwarded-Host, so the Origin host is
-// compared against the effective host instead of the backend Host.
+// proxy the public host and scheme arrive in X-Forwarded-Host / X-Forwarded-Proto,
+// so the Origin is compared against the effective scheme and host.
 func (a *App) checkSameOrigin(r *http.Request) bool {
 	origin := r.Header.Get("Origin")
 	if origin == "" {
@@ -60,7 +64,7 @@ func (a *App) checkSameOrigin(r *http.Request) bool {
 	if !ok {
 		return false
 	}
-	return strings.EqualFold(u.Host, a.effectiveHost(r))
+	return strings.EqualFold(u.Scheme, a.effectiveScheme(r)) && strings.EqualFold(u.Host, a.effectiveHost(r))
 }
 
 // originAllowed reports whether origin matches one of the configured allowlist

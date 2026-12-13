@@ -451,3 +451,24 @@ func TestQueuesUpdatesReportsSessionHook(t *testing.T) {
 		t.Fatal("QueuesUpdates is false with an OnUpdate hook")
 	}
 }
+
+func TestWriteAttrSanitizesAdditionalURLAttrsAndSrcset(t *testing.T) {
+	for _, attr := range []string{"xlink:href", "poster", "data", "cite"} {
+		var buf bytes.Buffer
+		if err := WriteAttr(&buf, attr, "javascript:alert(1)"); err != nil {
+			t.Fatal(err)
+		}
+		if got := buf.String(); got != " "+attr+`=""` {
+			t.Fatalf("WriteAttr(%q, javascript:) = %q, want empty sanitized attr", attr, got)
+		}
+	}
+
+	var srcsetBuf bytes.Buffer
+	if err := WriteAttr(&srcsetBuf, "srcset", "/a.png 1x, javascript:alert(1) 2x, https://cdn.example.com/b.png 3x"); err != nil {
+		t.Fatal(err)
+	}
+	wantSrcset := ` srcset="/a.png 1x, https://cdn.example.com/b.png 3x"`
+	if got := srcsetBuf.String(); got != wantSrcset {
+		t.Fatalf("WriteAttr(srcset) = %q, want %q", got, wantSrcset)
+	}
+}
