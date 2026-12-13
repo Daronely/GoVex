@@ -3071,3 +3071,72 @@ func TestRapidClicksAcrossGenerationsPreserveAllClicks(t *testing.T) {
 		t.Fatalf("expected count:%d after %d rapid clicks, got %+v", clicks, clicks, last)
 	}
 }
+
+// TestSSRMountSkipsRedundantInitialPatch verifies Issue #142:
+//  1. When the browser connects with the matching data-gox-ssr digest, the
+//     server sends a compact "mount" frame (no HTML) instead of re-sending
+//     the full SSR page over WebSocket.
+//  2. The first interactive click after "mount" sends a full-baseline patch
+//     (Keep == nil) so partial patches work cleanly on all subsequent clicks.
+//  3. A mismatched ssr digest falls back to sending the full initial patch.
+func TestSSRMountSkipsRedundantInitialPatch(t *testing.T) {
+	app := New("SSRMountTest", func(ctx *goxrt.Context) goxrt.Component {
+		return &rapidClickCounterComp{ctx: ctx}
+	})
+
+	ts := httptest.NewServer(app)
+	defer ts.Close()
+
+	res, err := http.Get(ts.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ssrBytes, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	ssrHTML := string(ssrBytes)
+	const marker = `data-gox-ssr="`
+	idx := strings.Index(ssrHTML, marker)
+	if idx < 0 {
+		t.Fatalf("expected %s in SSR HTML:\n%s", marker, ssrHTML)
+	}
+	rest := ssrHTML[idx+len(marker):]
+	end := strings.IndexByte(rest, '"')
+	if end <= 0 {
+		t.Fatalf("invalid data-gox-ssr attribute in SSR HTML")
+	}
+	digest := rest[:end]
+
+	// 1. Matching SSR digest skips initial HTML transfer.
+	conn, br := dialTestWSPath(t, ts.URL, "/_gox/ws?partial=1&ssr="+digest)
+	defer conn.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+
+	mountMsg := readTestWSMessage(t, br)
+	if mountMsg.Type != "mount" || mountMsg.Gen != 1 || mountMsg.HTML != "" {
+		t.Fatalf("expected compact mount frame without HTML, got %+v", mountMsg)
+	}
+
+	// First click establishes full baseline (Keep == nil).
+	sendTestWSMessage(t, conn, clientMessage{Type: "event", ID: "evt_1", Gen: mountMsg.Gen, Seq: 1})
+	p1 := readTestWSMessage(t, br)
+	if p1.Type != "patch" || p1.Keep != nil || !strings.Contains(p1.HTML, "count:1") {
+		t.Fatalf("expected full baseline patch after mount, got %+v", p1)
+	}
+
+	// Second click uses partial diffing (Keep != nil).
+	sendTestWSMessage(t, conn, clientMessage{Type: "event", ID: "evt_1", Gen: p1.Gen, Seq: 2})
+	p2 := readTestWSMessage(t, br)
+	if p2.Type != "patch" || p2.Keep == nil || p2.HTML != "2" {
+		t.Fatalf("expected partial patch on second click, got %+v", p2)
+	}
+
+	// 2. Mismatched SSR digest falls back to full initial patch.
+	conn2, br2 := dialTestWSPath(t, ts.URL, "/_gox/ws?partial=1&ssr=mismatch")
+	defer conn2.Close()
+	_ = conn2.SetReadDeadline(time.Now().Add(5 * time.Second))
+
+	fallback := readTestWSMessage(t, br2)
+	if fallback.Type != "patch" || !strings.Contains(fallback.HTML, "count:0") {
+		t.Fatalf("expected full initial patch on SSR mismatch, got %+v", fallback)
+	}
+}
