@@ -104,6 +104,21 @@ func (s *wsSession) pushPatch() {
 	isNav := s.lastPath != "" && (curPath != s.lastPath || navURL != "")
 	s.lastPath = curPath
 
+	if s.gen == 0 && s.ssrHash != "" && ssrDigest(nextHTML, nextCSS, nextTitle, nextHead) == s.ssrHash {
+		s.gen = 1
+		s.lastHTML = nextHTML
+		s.lastCSS = nextCSS
+		s.lastTitle = nextTitle
+		s.lastHead = nextHead
+		s.clientSynced = false
+		s.recordGenHandlersLocked(s.gen, s.rtCtx.HandlersSnapshot(), false)
+		s.sendJSON(serverMessage{
+			Type: "mount",
+			Gen:  s.gen,
+		})
+		return
+	}
+
 	if nextHTML == s.lastHTML && nextCSS == s.lastCSS && nextTitle == s.lastTitle && nextHead == s.lastHead && navURL == "" {
 		s.flushAckLocked()
 		return
@@ -113,10 +128,11 @@ func (s *wsSession) pushPatch() {
 	}
 	s.recordGenHandlersLocked(s.gen, s.rtCtx.HandlersSnapshot(), isNav)
 	changed, keep := nextHTML, (*[2]int)(nil)
-	if s.partial {
+	if s.partial && s.clientSynced {
 		changed, keep = splitPatch(s.lastHTML, nextHTML)
 	}
 	s.lastHTML = nextHTML
+	s.clientSynced = true
 
 	msg := serverMessage{
 		Type: "patch",

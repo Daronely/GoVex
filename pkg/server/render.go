@@ -325,11 +325,12 @@ func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
   <title>%s</title>%s
   <style>%s</style>
   <style id="gox-dynamic-styles">%s</style>
+  <meta name="gox-ssr" content="%s" />
 </head>
 <body>
   <div id="gox-root"%s>%s</div>
   <div id="gox-route-live-region" class="gox-visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
-  <script src="/_gox/client.js" data-gox-ssr="%s"></script>
+  <script src="/_gox/client.js"></script>
 </body>
-</html>`, html.EscapeString(a.docLang()), html.EscapeString(docTitle), extraHead, escapeStyleContent(css), escapeStyleContent(dynCSS), rootAttr, body.Bytes(), digest)
+</html>`, html.EscapeString(a.docLang()), html.EscapeString(docTitle), extraHead, escapeStyleContent(css), escapeStyleContent(dynCSS), digest, rootAttr, body.Bytes())
 }

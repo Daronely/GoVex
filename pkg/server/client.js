@@ -2,6 +2,8 @@
 (() => {
   const root = document.getElementById("gox-root");
   if (!root) return;
+  const ssrMeta = document.querySelector('meta[name="gox-ssr"]');
+  const initialSSRHash = (ssrMeta && ssrMeta.getAttribute("content")) || "";
 
   const isDev = root.getAttribute("data-gox-dev") === "1";
   const transitionMode = root.getAttribute("data-gox-transitions") || "none";
@@ -222,7 +224,7 @@
     const isReconnect = hasConnectedOnce;
     setState(isReconnect ? "reconnecting" : "connecting");
     const loc = encodeURIComponent(location.pathname + location.search);
-    const ssrHash = !isReconnect ? root.getAttribute("data-gox-ssr") || "" : "";
+    const ssrHash = !isReconnect ? initialSSRHash : "";
     const ssrParam = ssrHash ? `&ssr=${encodeURIComponent(ssrHash)}` : "";
     const wsPath = `/_gox/ws?partial=1&path=${loc}${ssrParam}${isReconnect && !isDev ? "&recover=1" : ""}`;
     ws = new WebSocket(`${proto}//${location.host}${wsPath}`);

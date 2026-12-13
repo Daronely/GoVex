@@ -3094,7 +3094,7 @@ func TestSSRMountSkipsRedundantInitialPatch(t *testing.T) {
 	ssrBytes, _ := io.ReadAll(res.Body)
 	res.Body.Close()
 	ssrHTML := string(ssrBytes)
-	const marker = `data-gox-ssr="`
+	const marker = `<meta name="gox-ssr" content="`
 	idx := strings.Index(ssrHTML, marker)
 	if idx < 0 {
 		t.Fatalf("expected %s in SSR HTML:\n%s", marker, ssrHTML)
