@@ -29,6 +29,12 @@ type AtRuleStyle interface {
 	CompileAtRules() (keys []string, rules []string)
 }
 
+// ConditionalAtRuleStyle is optionally implemented by AtRuleStyle types that can
+// skip compiling at-rules already registered on the active render Context.
+type ConditionalAtRuleStyle interface {
+	CompileAtRulesIfMissing(has func(key string) bool) (keys []string, rules []string)
+}
+
 // JSBridge executes @js(...) expressions on a connected browser client.
 type JSBridge interface {
 	ExecJS(code string, vars map[string]any)

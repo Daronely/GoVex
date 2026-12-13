@@ -245,6 +245,48 @@ func (m mockAtRuleStyle) CompileAtRules() ([]string, []string) {
 	return m.keys, m.rules
 }
 
+type mockConditionalAtRuleStyle struct {
+	mockAtRuleStyle
+	calls int
+}
+
+func (m *mockConditionalAtRuleStyle) CompileAtRulesIfMissing(has func(key string) bool) ([]string, []string) {
+	var keys, rules []string
+	for i, k := range m.keys {
+		if has != nil && has(k) {
+			continue
+		}
+		m.calls++
+		keys = append(keys, k)
+		rules = append(rules, m.rules[i])
+	}
+	return keys, rules
+}
+
+func TestWriteClassAndStyleSkipsRegisteredAtRules(t *testing.T) {
+	ctx := NewContext()
+	ctx.BeginRender()
+
+	s := &mockConditionalAtRuleStyle{
+		mockAtRuleStyle: mockAtRuleStyle{
+			mockRuleStyle: mockRuleStyle{hasRules: true, cls: "gx-33333333", css: ".gx-33333333{opacity:1;}\n"},
+			keys:          []string{"@keyframes dm-spin"},
+			rules:         []string{"@keyframes dm-spin{from{transform:rotate(0);}to{transform:rotate(360deg);}}\n"},
+		},
+	}
+
+	var b1, b2 bytes.Buffer
+	if err := WriteClassAndStyle(&b1, ctx, "", s); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteClassAndStyle(&b2, ctx, "", s); err != nil {
+		t.Fatal(err)
+	}
+	if s.calls != 1 {
+		t.Fatalf("expected at-rule compilation once across two elements, got %d", s.calls)
+	}
+}
+
 func TestWriteClassAndStyleKeyframesDeduplication(t *testing.T) {
 	ctx := NewContext()
 	ctx.BeginRender()
