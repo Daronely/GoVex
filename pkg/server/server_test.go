@@ -3140,3 +3140,30 @@ func TestSSRMountSkipsRedundantInitialPatch(t *testing.T) {
 		t.Fatalf("expected full initial patch on SSR mismatch, got %+v", fallback)
 	}
 }
+
+func TestApplyHeadReconcilesWithoutClearingExistingStylesheets(t *testing.T) {
+	app := New("HeadReconcileTest", func(ctx *goxrt.Context) goxrt.Component {
+		return &rapidClickCounterComp{ctx: ctx}
+	})
+
+	recJS := httptest.NewRecorder()
+	app.ServeHTTP(recJS, httptest.NewRequest(http.MethodGet, "/_gox/client.js", nil))
+	if recJS.Code != http.StatusOK {
+		t.Fatalf("unexpected /_gox/client.js status: %d", recJS.Code)
+	}
+	js := recJS.Body.String()
+
+	if strings.Contains(js, "function clearManagedHead()") {
+		t.Fatalf("client.js should reconcile managed head tags instead of calling clearManagedHead()")
+	}
+	for _, marker := range []string{
+		"function applyHead(html)",
+		"next.outerHTML",
+		"byHTML.get(el.outerHTML)",
+		"if (!entry.keep)",
+	} {
+		if !strings.Contains(js, marker) {
+			t.Fatalf("expected %q in /_gox/client.js", marker)
+		}
+	}
+}

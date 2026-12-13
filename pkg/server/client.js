@@ -62,21 +62,56 @@
   }
 
   const headMarker = "gox-head";
-  function clearManagedHead() {
+  function applyHead(html) {
+    const existing = [];
     for (const node of Array.from(document.head.childNodes)) {
       if (node.nodeType === Node.COMMENT_NODE && node.nodeValue === headMarker) {
         const next = node.nextSibling;
-        node.remove();
-        if (next && next.nodeType === Node.ELEMENT_NODE) next.remove();
+        if (next && next.nodeType === Node.ELEMENT_NODE) {
+          existing.push({ comment: node, el: next, html: next.outerHTML, keep: false });
+        } else {
+          node.remove();
+        }
       }
     }
-  }
-  function applyHead(html) {
-    clearManagedHead();
-    if (!html) return;
+
+    if (!html) {
+      for (const entry of existing) {
+        entry.comment.remove();
+        entry.el.remove();
+      }
+      return;
+    }
+
+    const byHTML = new Map();
+    for (const entry of existing) {
+      let list = byHTML.get(entry.html);
+      if (!list) {
+        list = [];
+        byHTML.set(entry.html, list);
+      }
+      list.push(entry);
+    }
+
     const tpl = document.createElement("template");
     tpl.innerHTML = html;
+    const toInsert = [];
     for (const el of Array.from(tpl.content.children)) {
+      const list = byHTML.get(el.outerHTML);
+      if (list && list.length > 0) {
+        list.shift().keep = true;
+      } else {
+        toInsert.push(el);
+      }
+    }
+
+    for (const entry of existing) {
+      if (!entry.keep) {
+        entry.comment.remove();
+        entry.el.remove();
+      }
+    }
+    for (const el of toInsert) {
       document.head.appendChild(document.createComment(headMarker));
       document.head.appendChild(el);
     }
