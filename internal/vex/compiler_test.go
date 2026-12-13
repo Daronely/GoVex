@@ -331,7 +331,7 @@ func TestCompileResponsiveStyle(t *testing.T) {
 	src := `mod demo
 
 import (
-	"gox/styles"
+	"govex/styles"
 )
 
 export component App() {
@@ -1599,5 +1599,20 @@ export component Docs(nav *router.Nav) {
 		if !strings.Contains(string(code), want) {
 			t.Fatalf("expected %q in compiled code:\n%s", want, code)
 		}
+	}
+}
+
+func TestLegacyGoxStylesRejectedInGox(t *testing.T) {
+	src := `mod demo
+
+import "gox/styles"
+
+export component App() {
+	return <div style={styles.Style{}}>ok</div>
+}
+`
+	_, err := CompileSource(src, DefaultOptions())
+	if err == nil || !strings.Contains(err.Error(), "E006") || !strings.Contains(err.Error(), `"govex/styles"`) {
+		t.Fatalf("expected E006 migration error for gox/styles, got: %v", err)
 	}
 }

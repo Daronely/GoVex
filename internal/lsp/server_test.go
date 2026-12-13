@@ -133,7 +133,7 @@ from "css" use "app.css"
 
 import (
     "fmt"
-    "gox/pkg/styles"
+    "govex/pkg/styles"
 )
 
 @style(
@@ -160,7 +160,7 @@ export component App() {
 		t.Errorf("Module = %q, want App", doc.Module)
 	}
 	if !strings.Contains(doc.Code, `"github.com/newoxanamerym/GoVex/pkg/styles"`) {
-		t.Errorf("expected rewritten gox/pkg/styles import in shadow:\n%s", doc.Code)
+		t.Errorf("expected rewritten govex/pkg/styles import in shadow:\n%s", doc.Code)
 	}
 	if !strings.Contains(doc.Code, "count := 0") {
 		t.Errorf("expected state rewritten to `count := 0` in shadow:\n%s", doc.Code)
@@ -183,7 +183,7 @@ func TestGoplsProxyCompletionAndHover(t *testing.T) {
 
 import (
     "fmt"
-    "gox/styles"
+    "govex/styles"
 )
 
 export component App() {
@@ -388,7 +388,7 @@ func TestGoplsHoverAndDefinitionInHTMLInterpolation(t *testing.T) {
 
 import (
     "fmt"
-    "gox/styles"
+    "govex/styles"
 )
 
 export component App() {

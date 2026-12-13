@@ -206,7 +206,7 @@ module myapp
 go 1.22
 ```
 
-> **Important:** The `"govex/styles"` and `"gox/styles"` shorthands only work inside `.gox` files (Vex rewrites them during transpilation). Plain `.go` files must use the real Go module path `"github.com/newoxanamerym/GoVex/pkg/styles"`. If your package itself is named `package styles`, alias the import as `goxstyles "github.com/newoxanamerym/GoVex/pkg/styles"`.
+> **Note:** `"govex/styles"` works natively in **both** `.gox` components and plain `.go` packages (including `go build ./...`, `go vet ./...`, `go test ./...`, and `gopls`). If your local Go package itself is named `package styles`, alias the import as `goxstyles "govex/styles"`.
 
 ### 2. Shared Go styles package (`core/theme/theme.go`)
 

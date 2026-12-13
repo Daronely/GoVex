@@ -16,7 +16,7 @@ func TestBuilderIncrementalAndProdBuild(t *testing.T) {
 	}
 	appSrc := `mod app
 
-import "gox/styles"
+import "govex/styles"
 
 export component App() {
     titleStyle := styles.Style{Color: styles.Colors.Blue600}
@@ -172,7 +172,7 @@ func TestEmbeddedSDKStandaloneBuild(t *testing.T) {
 
 import (
     "fmt"
-    "gox/styles"
+    "govex/styles"
 )
 
 @style(
@@ -338,11 +338,11 @@ func TestValidateGoFilesRejectsVirtualAlias(t *testing.T) {
 	if err := os.MkdirAll(stylesDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(stylesDir, "app.go"), []byte(`package styles
+	if err := os.WriteFile(filepath.Join(stylesDir, "app.go"), []byte(`package runtime
 
-import "gox/styles"
+import "govex/runtime"
 
-var Page = styles.Style{MinHeight: "100vh"}
+var _ = runtime.HTML("ok")
 `), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -362,9 +362,108 @@ export component App() { return <div>ok</div> }
 		t.Fatalf("expected E006 error for virtual import in .go file")
 	}
 	msg := err.Error()
-	for _, want := range []string{"E006", "github.com/newoxanamerym/GoVex/pkg/styles", "goxstyles"} {
+	for _, want := range []string{"E006", "github.com/newoxanamerym/GoVex/pkg/runtime", "goxruntime"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("expected %q in error:\n%s", want, msg)
+		}
+	}
+}
+
+func TestLegacyGoxStylesRejectedInGoAndGox(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module demo\n\ngo 1.22\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stylesDir := filepath.Join(dir, "core", "styles")
+	if err := os.MkdirAll(stylesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stylesDir, "app.go"), []byte(`package styles
+
+import "gox/styles"
+
+var Page = styles.Style{MinHeight: "100vh"}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "core", "App.gox"), []byte(`mod app
+
+export component App() { return <div>ok</div> }
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewBuilder(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Build(filepath.Join(dir, "dist", "app"), false); err == nil || !strings.Contains(err.Error(), "E006") || !strings.Contains(err.Error(), `"govex/styles"`) {
+		t.Fatalf("expected E006 migration error for gox/styles in .go, got: %v", err)
+	}
+}
+
+func TestNativeGovexStylesInGoAndGoxFiles(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module demo\n\ngo 1.22\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stylesDir := filepath.Join(dir, "core", "styles")
+	if err := os.MkdirAll(stylesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stylesDir, "app.go"), []byte(`package styles
+
+import goxstyles "govex/styles"
+
+var Page = goxstyles.Style{
+	MinHeight: "100vh",
+	Padding:   goxstyles.Px(16),
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stylesDir, "app_test.go"), []byte(`package styles
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestPageStyle(t *testing.T) {
+	if !strings.Contains(Page.CSS(), "padding:16px;") {
+		t.Fatalf("unexpected CSS: %s", Page.CSS())
+	}
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "core", "App.gox"), []byte(`mod app
+
+import "demo/core/styles"
+import gstyles "govex/styles"
+
+export component App() {
+	badge := gstyles.Style{Color: gstyles.Colors.Blue600}
+	return <main style={styles.Page}><span style={badge}>Hello</span></main>
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := NewBuilder(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.ForceEmbeddedSDK = true
+	if _, err := b.Build(filepath.Join(dir, "dist", "app"), false); err != nil {
+		t.Fatalf("govex build failed: %v", err)
+	}
+
+	for _, args := range [][]string{{"vet", "./..."}, {"test", "-count=1", "./..."}} {
+		cmd := exec.Command("go", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GOWORK="+filepath.Join(dir, "go.work"))
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("go %v failed: %v\n%s", args, err, out)
 		}
 	}
 }

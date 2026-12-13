@@ -1,7 +1,7 @@
 mod ui
 
 import (
-    "gox/styles"
+    "govex/styles"
 )
  
 export component Badge(label string, done bool) {

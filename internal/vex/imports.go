@@ -83,11 +83,11 @@ func (c *compiler) emitImports() {
 	c.buf.WriteString(")\n\n")
 }
 
-// ResolveBuiltinImport maps ergonomic `govex/*` / `gox/*` shorthand imports to the GoVex module packages.
+// ResolveBuiltinImport maps ergonomic `govex/*` shorthand imports to the GoVex module packages.
 // Returns the resolved module import path and true if path was a recognized shorthand alias.
 func ResolveBuiltinImport(path string) (string, bool) {
 	switch path {
-	case "govex/styles", "govex/pkg/styles", "gox/styles", "gox/pkg/styles":
+	case "govex/styles", "govex/pkg/styles":
 		return "github.com/newoxanamerym/GoVex/pkg/styles", true
 	case "govex/runtime", "govex/pkg/runtime", "gox/runtime", "gox/pkg/runtime":
 		return "github.com/newoxanamerym/GoVex/pkg/runtime", true
@@ -100,6 +100,11 @@ func ResolveBuiltinImport(path string) (string, bool) {
 	default:
 		return path, false
 	}
+}
+
+// IsLegacyStylesImport reports whether path is the removed `gox/styles` shorthand.
+func IsLegacyStylesImport(path string) bool {
+	return path == "gox/styles" || path == "gox/pkg/styles"
 }
 
 func resolveBuiltinImport(path string) string {
@@ -243,6 +248,17 @@ func (c *compiler) registerSameModuleComponents() {
 // validateGoImports strictly reserves `import (...)` / `import "..."` for Go packages (rejects CSS & relative imports).
 func (c *compiler) validateGoImports(errs *diag.List) {
 	for _, goImp := range c.file.GoImports {
+		if IsLegacyStylesImport(goImp.Path) {
+			*errs = append(*errs, diag.Diagnostic{
+				File:     c.diagFile(),
+				Line:     goImp.Line,
+				Code:     "E006",
+				Severity: diag.Error,
+				Message:  fmt.Sprintf("legacy virtual import %q has been removed", goImp.Path),
+				Hints:    []string{`use "govex/styles" instead (works in both .gox and .go files)`},
+			})
+			continue
+		}
 		if resolveBuiltinImport(goImp.Path) == RouterImportPath {
 			alias := goImp.Alias
 			if alias == "" {
