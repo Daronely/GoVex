@@ -243,7 +243,7 @@ The first page arrives as plain HTML. After that a small script, about 9 kB comp
 
 ## Examples
 
-The [website](website) is built with GoVex and has [thirteen small apps](website/core/demos) with their source. The [online copy](https://govex-website.onrender.com) is static, so run it locally to use them:
+The [website](website) is built with GoVex and has [thirteen small interactive apps](website/core/demos) with their source. Try them live on the [online site](https://govex-website.onrender.com) (SSR + WebSockets), or run it locally for instant local dev:
 
 ```bash
 git clone https://github.com/newoxanamerym/GoVex.git
