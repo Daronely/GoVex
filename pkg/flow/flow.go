@@ -183,7 +183,13 @@ func (f *Flow[S]) WithEqual(eq func(prev, next S) bool) *Flow[S] {
 	return newFlow(f.name, f.initial, f.IsShared(), f.maxHistory, eq)
 }
 
-func newFlow[S any](name string, initial S, shared bool, maxSteps int, eq func(prev, next S) bool) *Flow[S] {
+func newFlow[S any](
+	name string,
+	initial S,
+	shared bool,
+	maxSteps int,
+	eq func(prev, next S) bool,
+) *Flow[S] {
 	f := &Flow[S]{name: name, initial: cloneValue(initial), maxHistory: maxSteps, equal: eq}
 	if shared {
 		f.shared = f.newCell()
@@ -330,7 +336,10 @@ func (f *Flow[S]) write(ctx *goxrt.Context, next func(S) S) {
 
 // write stores next(current) and reports whether it did; it stores nothing
 // when equal reports the new value equal to the current one.
-func (c *cell[S]) write(next func(S) S, equal func(prev, next S) bool) (prev S, current S, written bool) {
+func (c *cell[S]) write(
+	next func(S) S,
+	equal func(prev, next S) bool,
+) (prev S, current S, written bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	value := next(c.val)
@@ -367,7 +376,11 @@ func (f *Flow[S]) canStepFor(ctx *goxrt.Context, redo bool) bool {
 	return c.history != nil && c.history.canStep(redo)
 }
 
-func (f *Flow[S]) boundController(ctx *goxrt.Context, read func() S, afterWrite func()) Controller[S] {
+func (f *Flow[S]) boundController(
+	ctx *goxrt.Context,
+	read func() S,
+	afterWrite func(),
+) Controller[S] {
 	return Controller[S]{
 		get: read,
 		set: func(next S) {
@@ -415,7 +428,11 @@ type ActionFlow[S, A any] struct {
 }
 
 // DefineWithActions declares a session-isolated flow with a custom Actions namespace built from its Controller.
-func DefineWithActions[S, A any](name string, initial S, build func(ctrl Controller[S]) A) *ActionFlow[S, A] {
+func DefineWithActions[S, A any](
+	name string,
+	initial S,
+	build func(ctrl Controller[S]) A,
+) *ActionFlow[S, A] {
 	return &ActionFlow[S, A]{
 		core:  Define(name, initial),
 		build: build,
@@ -423,7 +440,11 @@ func DefineWithActions[S, A any](name string, initial S, build func(ctrl Control
 }
 
 // DefineSharedWithActions declares a shared multi-session flow with a custom Actions namespace.
-func DefineSharedWithActions[S, A any](name string, initial S, build func(ctrl Controller[S]) A) *ActionFlow[S, A] {
+func DefineSharedWithActions[S, A any](
+	name string,
+	initial S,
+	build func(ctrl Controller[S]) A,
+) *ActionFlow[S, A] {
 	return &ActionFlow[S, A]{
 		core:  DefineShared(name, initial),
 		build: build,
@@ -524,7 +545,11 @@ func Derived[S, R any](source Readable[S], compute func(S) R) *DerivedFlow[R] {
 }
 
 // Derived2 creates a read-only flow computed from two upstream Readable flows.
-func Derived2[S1, S2, R any](s1 Readable[S1], s2 Readable[S2], compute func(S1, S2) R) *DerivedFlow[R] {
+func Derived2[S1, S2, R any](
+	s1 Readable[S1],
+	s2 Readable[S2],
+	compute func(S1, S2) R,
+) *DerivedFlow[R] {
 	return &DerivedFlow[R]{
 		compute: func(ctx *goxrt.Context) R {
 			return compute(s1.readFor(ctx), s2.readFor(ctx))
@@ -533,7 +558,12 @@ func Derived2[S1, S2, R any](s1 Readable[S1], s2 Readable[S2], compute func(S1, 
 }
 
 // Derived3 creates a read-only flow computed from three upstream Readable flows.
-func Derived3[S1, S2, S3, R any](s1 Readable[S1], s2 Readable[S2], s3 Readable[S3], compute func(S1, S2, S3) R) *DerivedFlow[R] {
+func Derived3[S1, S2, S3, R any](
+	s1 Readable[S1],
+	s2 Readable[S2],
+	s3 Readable[S3],
+	compute func(S1, S2, S3) R,
+) *DerivedFlow[R] {
 	return &DerivedFlow[R]{
 		compute: func(ctx *goxrt.Context) R {
 			return compute(s1.readFor(ctx), s2.readFor(ctx), s3.readFor(ctx))
