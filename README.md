@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://newoxanamerym.github.io/GoVex/">Website</a> ·
+  <a href="https://govex-website.onrender.com">Website</a> ·
   <a href="docs/getting-started.md">Docs</a> ·
   <a href="#examples">Examples</a> ·
   <a href="https://github.com/newoxanamerym/GoVex/discussions">Discussions</a> ·
@@ -243,7 +243,7 @@ The first page arrives as plain HTML. After that a small script, about 9 kB comp
 
 ## Examples
 
-The [website](website) is built with GoVex and has [thirteen small apps](website/core/demos) with their source. The [online copy](https://newoxanamerym.github.io/GoVex/) is static, so run it locally to use them:
+The [website](website) is built with GoVex and has [thirteen small apps](website/core/demos) with their source. The [online copy](https://govex-website.onrender.com) is static, so run it locally to use them:
 
 ```bash
 git clone https://github.com/newoxanamerym/GoVex.git
