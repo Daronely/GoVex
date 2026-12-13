@@ -222,7 +222,9 @@
     const isReconnect = hasConnectedOnce;
     setState(isReconnect ? "reconnecting" : "connecting");
     const loc = encodeURIComponent(location.pathname + location.search);
-    const wsPath = `/_gox/ws?partial=1&path=${loc}${isReconnect && !isDev ? "&recover=1" : ""}`;
+    const ssrHash = !isReconnect ? root.getAttribute("data-gox-ssr") || "" : "";
+    const ssrParam = ssrHash ? `&ssr=${encodeURIComponent(ssrHash)}` : "";
+    const wsPath = `/_gox/ws?partial=1&path=${loc}${ssrParam}${isReconnect && !isDev ? "&recover=1" : ""}`;
     ws = new WebSocket(`${proto}//${location.host}${wsPath}`);
 
     ws.onopen = () => {
@@ -255,6 +257,12 @@
         clearPendingThroughAck();
       }
       if (msg.type === "ack") {
+        return;
+      }
+      if (msg.type === "mount") {
+        if (typeof msg.gen === "number") {
+          pageGen = msg.gen;
+        }
         return;
       }
 
