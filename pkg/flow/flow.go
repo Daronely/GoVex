@@ -130,6 +130,10 @@ type effectSubscription[S any] struct {
 	fn  func(prev, next S)
 }
 
+type sharedSubscription struct {
+	stop func() bool
+}
+
 // Flow represents a decentralized, session-isolated (or opt-in shared) reactive state container.
 type Flow[S any] struct {
 	name       string
@@ -139,7 +143,7 @@ type Flow[S any] struct {
 	shared     *cell[S]
 
 	mu   sync.RWMutex
-	subs map[*goxrt.Context]struct{}
+	subs map[*goxrt.Context]*sharedSubscription
 
 	callbacks      map[uint64]effectSubscription[S]
 	nextCallbackID uint64
@@ -193,7 +197,7 @@ func newFlow[S any](
 	f := &Flow[S]{name: name, initial: cloneValue(initial), maxHistory: maxSteps, equal: eq}
 	if shared {
 		f.shared = f.newCell()
-		f.subs = make(map[*goxrt.Context]struct{})
+		f.subs = make(map[*goxrt.Context]*sharedSubscription)
 	}
 	return f
 }
@@ -236,20 +240,25 @@ func (f *Flow[S]) subscribe(ctx *goxrt.Context) {
 		return
 	}
 	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.subs == nil {
-		f.subs = make(map[*goxrt.Context]struct{})
+		f.subs = make(map[*goxrt.Context]*sharedSubscription)
 	}
-	_, already := f.subs[ctx]
-	if !already {
-		f.subs[ctx] = struct{}{}
+	if _, already := f.subs[ctx]; already {
+		return
 	}
-	f.mu.Unlock()
-
-	if !already && ctx.ReqCtx != nil {
-		go func() {
-			<-ctx.ReqCtx.Done()
-			f.Unsubscribe(ctx)
-		}()
+	sub := &sharedSubscription{}
+	f.subs[ctx] = sub
+	if req := ctx.ReqCtx; req != nil && req.Done() != nil {
+		sub.stop = context.AfterFunc(req, func() {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			// A callback already running when we unsubscribed must not
+			// remove a later subscription for the same runtime context.
+			if f.subs[ctx] == sub {
+				delete(f.subs, ctx)
+			}
+		})
 	}
 }
 
@@ -259,8 +268,12 @@ func (f *Flow[S]) Unsubscribe(ctx *goxrt.Context) {
 		return
 	}
 	f.mu.Lock()
+	sub := f.subs[ctx]
 	delete(f.subs, ctx)
 	f.mu.Unlock()
+	if sub != nil && sub.stop != nil {
+		sub.stop()
+	}
 }
 
 // notifyShared asks every subscriber to re-render after a write made through
