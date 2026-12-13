@@ -54,6 +54,13 @@ type jsEvalResult struct {
 	err error
 }
 
+const maxHandlerGenerations = 16
+
+type genHandlerEntry struct {
+	gen      int64
+	handlers map[string]func(args []any)
+}
+
 // wsSession manages one live browser tab's WebSocket connection, component instance, and @js bridge.
 type wsSession struct {
 	app              *App
@@ -70,6 +77,7 @@ type wsSession struct {
 	lastHTML         string
 	partial          bool  // The browser can rebuild the page from a partial patch
 	gen              int64 // Version of lastHTML; only the session worker changes it
+	genHandlers      []genHandlerEntry
 	lastCSS          string
 	lastTitle        string
 	lastHead         string
@@ -483,8 +491,9 @@ func (s *wsSession) handleEvent(msg clientMessage) {
 	// state before it failed.
 	dispatched := false
 	s.rtCtx.Batch(func() {
-		// Event IDs restart on every render, so an event sent from an older version of
-		// the page could name a different handler by now. Ignore it.
+		// Dispatch against the current render when generations match (or legacy Gen==0),
+		// otherwise look up the handler from the bounded recent-generation history so
+		// rapid clicks sent before a patch arrives still run the button the user saw.
 		if msg.Gen == 0 || msg.Gen == s.gen {
 			ok := s.guard("event handler", func() {
 				dispatched = s.rtCtx.Dispatch(msg.ID, args)
@@ -493,12 +502,48 @@ func (s *wsSession) handleEvent(msg clientMessage) {
 				dispatched = true
 				s.rtCtx.MarkDirty()
 			}
+		} else if fn, ok := s.lookupHandlerForGen(msg.Gen, msg.ID); ok {
+			dispatched = true
+			s.guard("event handler", func() {
+				fn(args)
+			})
+			s.rtCtx.MarkDirty()
 		}
 		s.recordAck(msg.Seq)
 	})
 	if !dispatched {
 		s.flushAck()
 	}
+}
+
+func (s *wsSession) recordGenHandlersLocked(gen int64, handlers map[string]func(args []any), reset bool) {
+	if reset {
+		s.genHandlers = nil
+	}
+	if len(handlers) == 0 {
+		return
+	}
+	if n := len(s.genHandlers); n > 0 && s.genHandlers[n-1].gen == gen {
+		s.genHandlers[n-1].handlers = handlers
+		return
+	}
+	s.genHandlers = append(s.genHandlers, genHandlerEntry{gen: gen, handlers: handlers})
+	if len(s.genHandlers) > maxHandlerGenerations {
+		copy(s.genHandlers, s.genHandlers[len(s.genHandlers)-maxHandlerGenerations:])
+		s.genHandlers = s.genHandlers[:maxHandlerGenerations]
+	}
+}
+
+func (s *wsSession) lookupHandlerForGen(gen int64, id string) (func(args []any), bool) {
+	s.renderMu.Lock()
+	defer s.renderMu.Unlock()
+	for i := len(s.genHandlers) - 1; i >= 0; i-- {
+		if s.genHandlers[i].gen == gen {
+			fn, ok := s.genHandlers[i].handlers[id]
+			return fn, ok
+		}
+	}
+	return nil, false
 }
 
 func (s *wsSession) flushAck() {
@@ -622,6 +667,7 @@ func (s *wsSession) pushPatch() {
 	if nextHTML != s.lastHTML || s.gen == 0 {
 		s.gen++
 	}
+	s.recordGenHandlersLocked(s.gen, s.rtCtx.HandlersSnapshot(), isNav)
 	changed, keep := nextHTML, (*[2]int)(nil)
 	if s.partial {
 		changed, keep = splitPatch(s.lastHTML, nextHTML)

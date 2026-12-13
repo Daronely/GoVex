@@ -2798,3 +2798,53 @@ func TestStaticMiddlewareETagAndContentTypeKept(t *testing.T) {
 		}
 	})
 }
+
+type rapidClickCounterComp struct {
+	ctx   *goxrt.Context
+	count int
+}
+
+func (c *rapidClickCounterComp) Render(w io.Writer) error {
+	id := c.ctx.NextEventID()
+	c.ctx.RegisterHandler(id, func(_ []any) { c.count++ })
+	_, err := fmt.Fprintf(w, `<button data-gox-on-click=%q>Add one</button><span>count:%d</span>`, id, c.count)
+	return err
+}
+
+// TestRapidClicksAcrossGenerationsPreserveAllClicks verifies Issue #140:
+// sending 10 rapid clicks with the initial generation before patches reach
+// the browser must execute all 10 clicks instead of dropping clicks 2..10.
+func TestRapidClicksAcrossGenerationsPreserveAllClicks(t *testing.T) {
+	app := New("RapidClickTest", func(ctx *goxrt.Context) goxrt.Component {
+		return &rapidClickCounterComp{ctx: ctx}
+	})
+
+	ts := httptest.NewServer(app)
+	defer ts.Close()
+	conn, br := dialTestWS(t, ts.URL)
+	defer conn.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+
+	init := readTestWSMessage(t, br)
+	if !strings.Contains(init.HTML, "count:0") {
+		t.Fatalf("unexpected initial HTML: %s", init.HTML)
+	}
+
+	const clicks = 10
+	for i := 1; i <= clicks; i++ {
+		sendTestWSMessage(t, conn, clientMessage{
+			Type: "event",
+			ID:   "evt_1",
+			Gen:  init.Gen,
+			Seq:  uint64(i),
+		})
+	}
+
+	var last serverMessage
+	for last.Ack < clicks {
+		last = readTestWSMessage(t, br)
+	}
+	if !strings.Contains(last.HTML, fmt.Sprintf("count:%d", clicks)) {
+		t.Fatalf("expected count:%d after %d rapid clicks, got %+v", clicks, clicks, last)
+	}
+}

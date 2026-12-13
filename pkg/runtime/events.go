@@ -233,3 +233,15 @@ func (c *Context) HandlerCount() int {
 	defer c.mu.Unlock()
 	return len(c.Handlers)
 }
+
+// HandlersSnapshot returns the active render pass's handler map. Because
+// BeginRender allocates a fresh map on each render, the returned map remains
+// immutable once EndRender completes.
+func (c *Context) HandlersSnapshot() map[string]func(args []any) {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.Handlers
+}
