@@ -9,7 +9,7 @@ app {
     titleTemplate = "%s | GoVex"
     src           = "./core"
     static        = "./public"
-    transitions   = "fade"
+    transitions   = "slide"
 
     head (
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
