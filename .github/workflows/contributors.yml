@@ -46,16 +46,19 @@ jobs:
               "",
               "Thank you to everyone who has contributed to GoVex!",
               "",
-              "| Contributor | Profile | Commits |",
-              "| :--- | :--- | ---: |",
+              "| Avatar | Contributor | Profile | Commits |",
+              "| :---: | :--- | :--- | ---: |",
           ]
           for c in data:
               if c.get("type") == "Bot":
                   continue
               login = c["login"]
               html_url = c["html_url"]
+              avatar_url = c.get("avatar_url", f"https://avatars.githubusercontent.com/{login}")
+              sep = "&" if "?" in avatar_url else "?"
+              img = f'<a href="{html_url}"><img src="{avatar_url}{sep}s=64" width="32" height="32" alt="@{login}" /></a>'
               count = c["contributions"]
-              lines.append(f"| @{login} | [{html_url}]({html_url}) | {count} |")
+              lines.append(f"| {img} | @{login} | [{html_url}]({html_url}) | {count} |")
 
           lines.append("")
           with open("CONTRIBUTORS.md", "w", encoding="utf-8") as f:

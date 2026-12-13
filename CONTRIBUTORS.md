@@ -4,22 +4,22 @@
 
 Thank you to everyone who has contributed to GoVex!
 
-| Contributor | Profile | Commits |
-| :--- | :--- | ---: |
-| @newoxanamerym | [https://github.com/newoxanamerym](https://github.com/newoxanamerym) | 149 |
-| @zetad2 | [https://github.com/zetad2](https://github.com/zetad2) | 49 |
-| @supper-coder | [https://github.com/supper-coder](https://github.com/supper-coder) | 21 |
-| @iDevo-ll | [https://github.com/iDevo-ll](https://github.com/iDevo-ll) | 20 |
-| @loanhakim | [https://github.com/loanhakim](https://github.com/loanhakim) | 20 |
-| @ktwu1997 | [https://github.com/ktwu1997](https://github.com/ktwu1997) | 11 |
-| @flaviomartil | [https://github.com/flaviomartil](https://github.com/flaviomartil) | 9 |
-| @friedman-max | [https://github.com/friedman-max](https://github.com/friedman-max) | 7 |
-| @mrigankad | [https://github.com/mrigankad](https://github.com/mrigankad) | 7 |
-| @Furox-Art | [https://github.com/Furox-Art](https://github.com/Furox-Art) | 2 |
-| @jay23606 | [https://github.com/jay23606](https://github.com/jay23606) | 2 |
-| @FranklinNexus | [https://github.com/FranklinNexus](https://github.com/FranklinNexus) | 2 |
-| @risoweb | [https://github.com/risoweb](https://github.com/risoweb) | 1 |
-| @ryzetv7505 | [https://github.com/ryzetv7505](https://github.com/ryzetv7505) | 1 |
-| @suirindo | [https://github.com/suirindo](https://github.com/suirindo) | 1 |
-| @ab01fazl1 | [https://github.com/ab01fazl1](https://github.com/ab01fazl1) | 1 |
-| @Daronely | [https://github.com/Daronely](https://github.com/Daronely) | 1 |
+| Avatar | Contributor | Profile | Commits |
+| :---: | :--- | :--- | ---: |
+| <a href="https://github.com/newoxanamerym"><img src="https://avatars.githubusercontent.com/u/354935835?v=4&s=64" width="32" height="32" alt="@newoxanamerym" /></a> | @newoxanamerym | [https://github.com/newoxanamerym](https://github.com/newoxanamerym) | 155 |
+| <a href="https://github.com/zetad2"><img src="https://avatars.githubusercontent.com/u/215037323?v=4&s=64" width="32" height="32" alt="@zetad2" /></a> | @zetad2 | [https://github.com/zetad2](https://github.com/zetad2) | 49 |
+| <a href="https://github.com/supper-coder"><img src="https://avatars.githubusercontent.com/u/211986723?v=4&s=64" width="32" height="32" alt="@supper-coder" /></a> | @supper-coder | [https://github.com/supper-coder](https://github.com/supper-coder) | 21 |
+| <a href="https://github.com/iDevo-ll"><img src="https://avatars.githubusercontent.com/u/189471927?v=4&s=64" width="32" height="32" alt="@iDevo-ll" /></a> | @iDevo-ll | [https://github.com/iDevo-ll](https://github.com/iDevo-ll) | 21 |
+| <a href="https://github.com/loanhakim"><img src="https://avatars.githubusercontent.com/u/250822293?v=4&s=64" width="32" height="32" alt="@loanhakim" /></a> | @loanhakim | [https://github.com/loanhakim](https://github.com/loanhakim) | 20 |
+| <a href="https://github.com/ktwu1997"><img src="https://avatars.githubusercontent.com/u/136313490?v=4&s=64" width="32" height="32" alt="@ktwu1997" /></a> | @ktwu1997 | [https://github.com/ktwu1997](https://github.com/ktwu1997) | 13 |
+| <a href="https://github.com/flaviomartil"><img src="https://avatars.githubusercontent.com/u/60192455?v=4&s=64" width="32" height="32" alt="@flaviomartil" /></a> | @flaviomartil | [https://github.com/flaviomartil](https://github.com/flaviomartil) | 9 |
+| <a href="https://github.com/friedman-max"><img src="https://avatars.githubusercontent.com/u/54125338?v=4&s=64" width="32" height="32" alt="@friedman-max" /></a> | @friedman-max | [https://github.com/friedman-max](https://github.com/friedman-max) | 7 |
+| <a href="https://github.com/mrigankad"><img src="https://avatars.githubusercontent.com/u/240449485?v=4&s=64" width="32" height="32" alt="@mrigankad" /></a> | @mrigankad | [https://github.com/mrigankad](https://github.com/mrigankad) | 7 |
+| <a href="https://github.com/Furox-Art"><img src="https://avatars.githubusercontent.com/u/177975472?v=4&s=64" width="32" height="32" alt="@Furox-Art" /></a> | @Furox-Art | [https://github.com/Furox-Art](https://github.com/Furox-Art) | 2 |
+| <a href="https://github.com/jay23606"><img src="https://avatars.githubusercontent.com/u/4602056?v=4&s=64" width="32" height="32" alt="@jay23606" /></a> | @jay23606 | [https://github.com/jay23606](https://github.com/jay23606) | 2 |
+| <a href="https://github.com/FranklinNexus"><img src="https://avatars.githubusercontent.com/u/86050778?v=4&s=64" width="32" height="32" alt="@FranklinNexus" /></a> | @FranklinNexus | [https://github.com/FranklinNexus](https://github.com/FranklinNexus) | 2 |
+| <a href="https://github.com/risoweb"><img src="https://avatars.githubusercontent.com/u/38836155?v=4&s=64" width="32" height="32" alt="@risoweb" /></a> | @risoweb | [https://github.com/risoweb](https://github.com/risoweb) | 1 |
+| <a href="https://github.com/ryzetv7505"><img src="https://avatars.githubusercontent.com/u/217974990?v=4&s=64" width="32" height="32" alt="@ryzetv7505" /></a> | @ryzetv7505 | [https://github.com/ryzetv7505](https://github.com/ryzetv7505) | 1 |
+| <a href="https://github.com/suirindo"><img src="https://avatars.githubusercontent.com/u/45725946?v=4&s=64" width="32" height="32" alt="@suirindo" /></a> | @suirindo | [https://github.com/suirindo](https://github.com/suirindo) | 1 |
+| <a href="https://github.com/ab01fazl1"><img src="https://avatars.githubusercontent.com/u/74424056?v=4&s=64" width="32" height="32" alt="@ab01fazl1" /></a> | @ab01fazl1 | [https://github.com/ab01fazl1](https://github.com/ab01fazl1) | 1 |
+| <a href="https://github.com/Daronely"><img src="https://avatars.githubusercontent.com/u/251741184?v=4&s=64" width="32" height="32" alt="@Daronely" /></a> | @Daronely | [https://github.com/Daronely](https://github.com/Daronely) | 1 |
