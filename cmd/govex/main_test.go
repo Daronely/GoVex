@@ -134,3 +134,35 @@ func TestRunCheckProject(t *testing.T) {
 		t.Fatalf("expected diagnostics from both sources, got %v", err)
 	}
 }
+
+func TestParseBuildArgsPort(t *testing.T) {
+	dir, out, port, err := parseBuildArgs([]string{"website", "-o", "bin/app", "--port", "8080"})
+	if err != nil {
+		t.Fatalf("parseBuildArgs failed: %v", err)
+	}
+	if dir != "website" || out != "bin/app" || port != 8080 {
+		t.Fatalf("unexpected parsed args: dir=%q out=%q port=%d", dir, out, port)
+	}
+
+	_, _, port2, err := parseBuildArgs([]string{"-p=4040"})
+	if err != nil || port2 != 4040 {
+		t.Fatalf("expected -p=4040 to parse port 4040, got port=%d err=%v", port2, err)
+	}
+
+	_, _, portDefault, err := parseBuildArgs(nil)
+	if err != nil || portDefault != 3000 {
+		t.Fatalf("expected default port 3000, got port=%d err=%v", portDefault, err)
+	}
+
+	for _, bad := range [][]string{
+		{"--port"},
+		{"--port", "0"},
+		{"--port", "70000"},
+		{"--port=abc"},
+		{"--unknown"},
+	} {
+		if _, _, _, err := parseBuildArgs(bad); err == nil {
+			t.Errorf("expected error for args %v, got nil", bad)
+		}
+	}
+}

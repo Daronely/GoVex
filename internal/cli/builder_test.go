@@ -727,3 +727,81 @@ component Home() {
 		t.Error("router-generated main.go still hardcodes :3000")
 	}
 }
+
+func TestBuilderDefaultPortCustom(t *testing.T) {
+	t.Run("standard app", func(t *testing.T) {
+		dir := t.TempDir()
+		appSrc := `mod __app__
+
+export component App() {
+    return <h1>CustomPort</h1>
+}
+`
+		if err := os.WriteFile(filepath.Join(dir, "App.gox"), []byte(appSrc), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		b, err := NewBuilder(dir)
+		if err != nil {
+			t.Fatalf("NewBuilder: %v", err)
+		}
+		b.DefaultPort = 8080
+
+		outBin := filepath.Join(t.TempDir(), "app")
+		if _, err := b.Build(outBin, false); err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+
+		mainGo, err := os.ReadFile(filepath.Join(b.WorkDir, "main.go"))
+		if err != nil {
+			t.Fatalf("read generated main.go: %v", err)
+		}
+		content := string(mainGo)
+		if !strings.Contains(content, `port = "8080"`) {
+			t.Errorf("expected default port \"8080\" in generated main.go, got:\n%s", content)
+		}
+		if strings.Contains(content, `port = "3000"`) {
+			t.Errorf("unexpected fallback port \"3000\" in generated main.go")
+		}
+	})
+
+	t.Run("router app", func(t *testing.T) {
+		dir := t.TempDir()
+		appSrc := `mod __app__
+
+routes {
+    "/" -> Home
+}
+
+component Home() {
+    return <h1>Home</h1>
+}
+`
+		if err := os.WriteFile(filepath.Join(dir, "_app.gox"), []byte(appSrc), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		b, err := NewBuilder(dir)
+		if err != nil {
+			t.Fatalf("NewBuilder: %v", err)
+		}
+		b.DefaultPort = 9090
+
+		outBin := filepath.Join(t.TempDir(), "app")
+		if _, err := b.Build(outBin, false); err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+
+		mainGo, err := os.ReadFile(filepath.Join(b.WorkDir, "main.go"))
+		if err != nil {
+			t.Fatalf("read generated main.go: %v", err)
+		}
+		content := string(mainGo)
+		if !strings.Contains(content, `port = "9090"`) {
+			t.Errorf("expected default port \"9090\" in router-generated main.go, got:\n%s", content)
+		}
+		if strings.Contains(content, `port = "3000"`) {
+			t.Errorf("unexpected fallback port \"3000\" in router-generated main.go")
+		}
+	})
+}

@@ -44,7 +44,15 @@ type Builder struct {
 	GenDir           string // Where Vex writes generated `*_gox.go` files
 	HasCustomMain    bool   // True if the user provides their own root `main.go`
 	ForceEmbeddedSDK bool   // Forces extracting the embedded runtime SDK into `.gox/_sdk/`
+	DefaultPort      int    // Default fallback port in generated main.go when PORT is unset (defaults to 3000)
 	hashes           map[string]string
+}
+
+func (b *Builder) defaultPortStr() string {
+	if b.DefaultPort > 0 && b.DefaultPort <= 65535 {
+		return strconv.Itoa(b.DefaultPort)
+	}
+	return "3000"
 }
 
 // NewBuilder creates a Builder rooted at projectDir.
@@ -69,6 +77,7 @@ func NewBuilder(projectDir string) (*Builder, error) {
 		WorkDir:       workDir,
 		GenDir:        genDir,
 		HasCustomMain: hasCustomMain,
+		DefaultPort:   3000,
 		hashes:        make(map[string]string),
 	}, nil
 }
@@ -733,7 +742,7 @@ func main() {
 	})
 	port := os.Getenv("PORT")
 	if port == "" {
-		port = "3000"
+		port = %q
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -744,7 +753,7 @@ func main() {
 		log.Fatal(err)
 	}
 }
-`, astFile.Module, appTitle)
+`, astFile.Module, appTitle, b.defaultPortStr())
 
 	mainPath := filepath.Join(b.WorkDir, "main.go")
 	return writeIfChanged(mainPath, []byte(mainContent))
@@ -822,7 +831,7 @@ import (
 %s	app := server.NewWithRouter(title, rootpkg.BuildRouter())
 %s%s	port := os.Getenv("PORT")
 	if port == "" {
-		port = "3000"
+		port = %q
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -833,7 +842,7 @@ import (
 		log.Fatal(err)
 	}
 }
-`, extraImports, astFile.Module, embedDecl, configApply, cfgWire, staticWire)
+`, extraImports, astFile.Module, embedDecl, configApply, cfgWire, staticWire, b.defaultPortStr())
 
 	mainPath := filepath.Join(b.WorkDir, "main.go")
 	return writeIfChanged(mainPath, []byte(mainContent))

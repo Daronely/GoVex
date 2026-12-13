@@ -70,22 +70,12 @@ func run(args []string) int {
 			return 1
 		}
 	case "build":
-		dir := "."
-		outBin := ""
-		for i := 1; i < len(args); i++ {
-			switch args[i] {
-			case "-o", "--out":
-				if i+1 < len(args) {
-					outBin = args[i+1]
-					i++
-				}
-			default:
-				if dir == "." {
-					dir = args[i]
-				}
-			}
+		dir, outBin, port, err := parseBuildArgs(args[1:])
+		if err != nil {
+			cli.PrintBuildError("Build Error", err)
+			return 1
 		}
-		if err := runBuild(dir, outBin); err != nil {
+		if err := runBuild(dir, outBin, port); err != nil {
 			cli.PrintBuildError("Build Error", err)
 			return 1
 		}
@@ -158,7 +148,7 @@ Usage:
   govex dev [dir] [--port 3000]                    Start dev server with live reload & zero-downtime proxy
   govex check [dir]                                Check project sources without building a binary
   govex doctor [dir]                               Diagnose local environment and project setup
-  govex build [dir] [-o <binary>]                  Compile .gox files with Vex and build a single native binary
+  govex build [dir] [-o <binary>] [--port 3000]  Compile .gox files with Vex and build a single native binary
   govex export [dir] [--out dist] [--base /subpath] [--force] Export the app's pages as a static site (GitHub Pages, Netlify, ...)
   govex lsp                                        Start the GoVex Language Server (LSP over stdio)
   govex parse <file.gox> [--json]                  Parse a .gox file and inspect its AST & resolved imports
@@ -315,10 +305,60 @@ func parseExportArgs(args []string) (cli.ExportOptions, error) {
 	return opts, nil
 }
 
-func runBuild(dir, outBin string) error {
+func parseBuildArgs(args []string) (dir, outBin string, port int, err error) {
+	dir = "."
+	port = 3000
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "-o" || arg == "--out":
+			if i+1 >= len(args) {
+				return "", "", 0, fmt.Errorf("%s requires an output binary path", arg)
+			}
+			i++
+			outBin = args[i]
+		case arg == "-p" || arg == "--port":
+			if i+1 >= len(args) {
+				return "", "", 0, fmt.Errorf("%s requires a port number (1-65535)", arg)
+			}
+			i++
+			p, convErr := strconv.Atoi(args[i])
+			if convErr != nil || p < 1 || p > 65535 {
+				return "", "", 0, fmt.Errorf("invalid port %q: must be between 1 and 65535", args[i])
+			}
+			port = p
+		case strings.HasPrefix(arg, "--port="):
+			raw := strings.TrimPrefix(arg, "--port=")
+			p, convErr := strconv.Atoi(raw)
+			if convErr != nil || p < 1 || p > 65535 {
+				return "", "", 0, fmt.Errorf("invalid port %q: must be between 1 and 65535", raw)
+			}
+			port = p
+		case strings.HasPrefix(arg, "-p="):
+			raw := strings.TrimPrefix(arg, "-p=")
+			p, convErr := strconv.Atoi(raw)
+			if convErr != nil || p < 1 || p > 65535 {
+				return "", "", 0, fmt.Errorf("invalid port %q: must be between 1 and 65535", raw)
+			}
+			port = p
+		case strings.HasPrefix(arg, "-"):
+			return "", "", 0, fmt.Errorf("unknown build flag %q", arg)
+		default:
+			if dir == "." {
+				dir = arg
+			}
+		}
+	}
+	return dir, outBin, port, nil
+}
+
+func runBuild(dir, outBin string, port int) error {
 	b, err := cli.NewBuilder(dir)
 	if err != nil {
 		return err
+	}
+	if port > 0 {
+		b.DefaultPort = port
 	}
 	if outBin == "" {
 		name := filepath.Base(b.ProjectDir)
