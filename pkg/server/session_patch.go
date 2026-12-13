@@ -1,0 +1,206 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"log"
+	"strings"
+	"unicode/utf8"
+)
+
+// requestRender asks the session worker for a render. It never blocks and may be
+// called from any goroutine, such as another tab writing a shared flow. Requests
+// made before the worker gets to them share one render.
+func (s *wsSession) requestRender() {
+	select {
+	case s.dirtyNotify <- struct{}{}:
+	default:
+	}
+}
+
+func (s *wsSession) renderIfDirty() {
+	select {
+	case <-s.dirtyNotify:
+		s.pushPatch()
+	default:
+	}
+}
+
+func (s *wsSession) setPendingNavigate(target string, replace bool) {
+	s.navMu.Lock()
+	s.pendingURL = target
+	s.pendingReplace = replace
+	s.navMu.Unlock()
+}
+
+func (s *wsSession) popPendingNavigate() (string, bool) {
+	s.navMu.Lock()
+	defer s.navMu.Unlock()
+	u := s.pendingURL
+	rep := s.pendingReplace
+	s.pendingURL = ""
+	s.pendingReplace = false
+	return u, rep
+}
+
+func splitWSPath(raw string) (string, string) {
+	if raw == "" {
+		return "/", ""
+	}
+	raw, _, _ = strings.Cut(raw, "#")
+	pathPart, queryPart, hasQ := strings.Cut(raw, "?")
+	if pathPart == "" {
+		pathPart = "/"
+	} else if !strings.HasPrefix(pathPart, "/") {
+		pathPart = "/" + pathPart
+	}
+	if !hasQ {
+		queryPart = ""
+	}
+	return pathPart, queryPart
+}
+
+// render runs one render pass into w and reports whether the result is usable.
+// Callers must hold renderMu.
+func (s *wsSession) render(w io.Writer) bool {
+	var err error
+	ok := s.guard("render", func() {
+		s.rtCtx.BeginRender()
+		err = s.comp.Render(w)
+		s.rtCtx.EndRender()
+	})
+	if err != nil {
+		log.Printf("gox render error: %v", err)
+	}
+	return ok && err == nil
+}
+
+func (s *wsSession) primeRender() {
+	s.renderMu.Lock()
+	defer s.renderMu.Unlock()
+
+	s.render(io.Discard)
+}
+
+func (s *wsSession) pushPatch() {
+	s.renderMu.Lock()
+	defer s.renderMu.Unlock()
+
+	buf := getRenderBuffer()
+	defer putRenderBuffer(buf) // nextHTML below is a copy; sendJSON writes synchronously.
+	if !s.render(buf) {
+		// The browser keeps the last page that worked.
+		s.flushAckLocked()
+		return
+	}
+
+	nextHTML := strings.ToValidUTF8(buf.String(), "\uFFFD") // JSON cannot carry anything else
+	nextCSS := s.rtCtx.CollectedCSS()
+	nextTitle := s.app.formatTitle(s.rtCtx.CurrentTitle())
+	nextHead := mergeHeadHTML(s.app.HeadHTML, s.rtCtx.CurrentHeadTags())
+	navURL, navReplace := s.popPendingNavigate()
+	curPath := s.rtCtx.CurrentPath()
+	isNav := s.lastPath != "" && (curPath != s.lastPath || navURL != "")
+	s.lastPath = curPath
+
+	if nextHTML == s.lastHTML && nextCSS == s.lastCSS && nextTitle == s.lastTitle && nextHead == s.lastHead && navURL == "" {
+		s.flushAckLocked()
+		return
+	}
+	if nextHTML != s.lastHTML || s.gen == 0 {
+		s.gen++
+	}
+	s.recordGenHandlersLocked(s.gen, s.rtCtx.HandlersSnapshot(), isNav)
+	changed, keep := nextHTML, (*[2]int)(nil)
+	if s.partial {
+		changed, keep = splitPatch(s.lastHTML, nextHTML)
+	}
+	s.lastHTML = nextHTML
+
+	msg := serverMessage{
+		Type: "patch",
+		Ack:  s.lastAckSeq.Load(),
+		HTML: changed,
+		Keep: keep,
+		Gen:  s.gen,
+		Nav:  isNav,
+	}
+	if msg.Ack > s.lastSentAck {
+		s.lastSentAck = msg.Ack
+	}
+	if nextCSS != s.lastCSS {
+		s.lastCSS = nextCSS
+		msg.CSS = &nextCSS
+	}
+	if nextTitle != s.lastTitle {
+		s.lastTitle = nextTitle
+		if nextTitle != "" {
+			msg.Title = nextTitle
+		}
+	}
+	if nextHead != s.lastHead {
+		s.lastHead = nextHead
+		msg.Head = &nextHead
+	}
+	if navURL != "" {
+		msg.URL = navURL
+		msg.Replace = navReplace
+	}
+
+	s.sendJSON(msg)
+}
+
+// splitPatch returns the part of next that differs from prev, and how much of prev
+// the browser keeps before and after it. The lengths are in UTF-16 code units, which
+// is what JavaScript strings count. keep is nil when next has to be sent whole.
+func splitPatch(prev, next string) (changed string, keep *[2]int) {
+	if prev == "" {
+		return next, nil
+	}
+	limit := min(len(prev), len(next))
+	start := 0
+	for start < limit && prev[start] == next[start] {
+		start++
+	}
+	for start > 0 && !(runeStartAt(prev, start) && runeStartAt(next, start)) {
+		start--
+	}
+	end := 0
+	for end < limit-start && prev[len(prev)-1-end] == next[len(next)-1-end] {
+		end++
+	}
+	for end > 0 && !utf8.RuneStart(next[len(next)-end]) {
+		end--
+	}
+	return next[start : len(next)-end], &[2]int{utf16Len(next[:start]), utf16Len(next[len(next)-end:])}
+}
+
+func runeStartAt(s string, i int) bool { return i == len(s) || utf8.RuneStart(s[i]) }
+
+func utf16Len(s string) int {
+	n := 0
+	for _, r := range s {
+		n++
+		if r > 0xFFFF {
+			n++
+		}
+	}
+	return n
+}
+
+func (s *wsSession) sendJSON(msg serverMessage) {
+	// json.Marshal writes < and > as \u003c and \u003e, which more than doubles the
+	// size of a patch. That protects JSON placed inside a <script> tag; this JSON only
+	// ever reaches JSON.parse.
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(msg); err != nil {
+		return
+	}
+	if err := s.ws.WriteText(bytes.TrimSuffix(buf.Bytes(), []byte{'\n'})); err != nil {
+		s.cancel()
+		_ = s.ws.Close()
+	}
+}
