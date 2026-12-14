@@ -79,6 +79,39 @@ func TranslateDir(dir, genDir string, env []string) ([]Package, error) {
 		}
 	}
 	sort.Slice(pkgs, func(i, j int) bool { return pkgs[i].ImportPath < pkgs[j].ImportPath })
+
+	// Refuse any translated parent component whose child component stayed on the server.
+	translated := map[string]bool{}
+	for _, p := range pkgs {
+		for _, c := range p.Components {
+			if c.JS != "" {
+				key := p.Name + "." + strings.TrimSuffix(c.Type, "Component")
+				translated[key] = true
+			}
+		}
+	}
+	changed := true
+	for changed {
+		changed = false
+		for pi := range pkgs {
+			for ci := range pkgs[pi].Components {
+				c := &pkgs[pi].Components[ci]
+				if c.JS == "" {
+					continue
+				}
+				for _, childKey := range c.Children {
+					if !translated[childKey] {
+						c.Reasons = append(c.Reasons, "uses server-only child component "+childKey)
+						c.JS = ""
+						key := pkgs[pi].Name + "." + strings.TrimSuffix(c.Type, "Component")
+						delete(translated, key)
+						changed = true
+						break
+					}
+				}
+			}
+		}
+	}
 	return pkgs, nil
 }
 
@@ -163,7 +196,13 @@ func Register(p Package, c Component, header string) string {
 		}
 	}
 	sort.Strings(imports)
-	args := []string{"(*" + c.Type + ")(nil)", strconv.Quote(p.Name + "." + strings.TrimSuffix(c.Type, "Component")), strconv.Quote(c.JS), strconv.Quote(Runtime)}
+	compKey := p.Name + "." + strings.TrimSuffix(c.Type, "Component")
+	if c.Props > 0 {
+		args := []string{strconv.Quote(compKey), strconv.Quote(c.JS), strconv.Quote(Runtime)}
+		return fmt.Sprintf("%s\npackage %s\n\nimport (\n%s)\n\nfunc init() {\n\tgoxrt.RegisterClientChild(%s)\n}\n",
+			header, p.Name, strings.Join(imports, ""), strings.Join(append(args, c.Styles...), ",\n\t\t"))
+	}
+	args := []string{"(*" + c.Type + ")(nil)", strconv.Quote(compKey), strconv.Quote(c.JS), strconv.Quote(Runtime)}
 	return fmt.Sprintf("%s\npackage %s\n\nimport (\n%s)\n\nfunc init() {\n\tgoxrt.RegisterClient(%s)\n}\n",
 		header, p.Name, strings.Join(imports, ""), strings.Join(append(args, c.Styles...), ",\n\t\t"))
 }

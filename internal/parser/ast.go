@@ -2,14 +2,15 @@ package parser
 
 // File represents a parsed .gox source file.
 type File struct {
-	Module     string
-	GoxImports []GoxImport
-	GoImports  []GoImport
-	GoDecls    []GoDecl
-	Styles     []StyleBlock
-	App        *AppConfig
-	Routes     []*RouteBlock
-	Components []*Component
+	Module      string
+	GoxImports  []GoxImport
+	GoImports   []GoImport
+	GoDecls     []GoDecl
+	ServerFuncs []GoDecl // `server func Name(...) ... { ... }` declarations
+	Styles      []StyleBlock
+	App         *AppConfig
+	Routes      []*RouteBlock
+	Components  []*Component
 }
 
 // AppConfig represents `app { lang, title, titleTemplate, src, static, transitions, head (...) }` in `_app.gox`.

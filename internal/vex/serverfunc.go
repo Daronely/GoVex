@@ -43,7 +43,7 @@ func (c *compiler) validateAndCollectServerFuncs() ([]parsedServerFunc, error) {
 						File:     c.diagFile(),
 						Line:     mappedLine,
 						Col:      e.Pos.Column,
-						Severity: diag.SeverityError,
+						Severity: diag.Error,
 						Message:  "Go syntax error in server func: " + e.Msg,
 					})
 				}
@@ -52,7 +52,7 @@ func (c *compiler) validateAndCollectServerFuncs() ([]parsedServerFunc, error) {
 					File:     c.diagFile(),
 					Line:     decl.Line,
 					Col:      1,
-					Severity: diag.SeverityError,
+					Severity: diag.Error,
 					Message:  "Go syntax error in server func: " + err.Error(),
 				})
 			}
@@ -70,7 +70,7 @@ func (c *compiler) validateAndCollectServerFuncs() ([]parsedServerFunc, error) {
 				File:     c.diagFile(),
 				Line:     decl.Line,
 				Col:      1,
-				Severity: diag.SeverityError,
+				Severity: diag.Error,
 				Message:  "server func cannot have a method receiver",
 			})
 			continue
@@ -80,7 +80,7 @@ func (c *compiler) validateAndCollectServerFuncs() ([]parsedServerFunc, error) {
 				File:     c.diagFile(),
 				Line:     decl.Line,
 				Col:      1,
-				Severity: diag.SeverityError,
+				Severity: diag.Error,
 				Message:  "server func cannot have generic type parameters",
 			})
 			continue
@@ -95,7 +95,7 @@ func (c *compiler) validateAndCollectServerFuncs() ([]parsedServerFunc, error) {
 						File:     c.diagFile(),
 						Line:     decl.Line,
 						Col:      1,
-						Severity: diag.SeverityError,
+						Severity: diag.Error,
 						Message: fmt.Sprintf(
 							"server func %s cannot use variadic parameters",
 							fn.Name.Name,
@@ -109,7 +109,7 @@ func (c *compiler) validateAndCollectServerFuncs() ([]parsedServerFunc, error) {
 						File:     c.diagFile(),
 						Line:     decl.Line,
 						Col:      1,
-						Severity: diag.SeverityError,
+						Severity: diag.Error,
 						Message: fmt.Sprintf(
 							"server func %s parameter must be a JSON-serializable value type",
 							fn.Name.Name,
@@ -151,7 +151,7 @@ func (c *compiler) validateAndCollectServerFuncs() ([]parsedServerFunc, error) {
 				File:     c.diagFile(),
 				Line:     decl.Line,
 				Col:      1,
-				Severity: diag.SeverityError,
+				Severity: diag.Error,
 				Message: fmt.Sprintf(
 					"server func %s can return at most 2 values (T, error)",
 					fn.Name.Name,
@@ -163,7 +163,7 @@ func (c *compiler) validateAndCollectServerFuncs() ([]parsedServerFunc, error) {
 				File:     c.diagFile(),
 				Line:     decl.Line,
 				Col:      1,
-				Severity: diag.SeverityError,
+				Severity: diag.Error,
 				Message:  fmt.Sprintf("server func %s second return value must be error, got %s", fn.Name.Name, returns[1]),
 			})
 			validReturns = false

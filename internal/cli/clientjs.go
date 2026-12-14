@@ -25,7 +25,7 @@ func (b *Builder) translateClientJS() ([]clientjs.Package, error) {
 	}
 	for _, p := range pkgs {
 		for i, c := range p.Components {
-			if !c.RunsInBrowser() {
+			if c.JS == "" {
 				continue
 			}
 			// The name ends in _gox.go so that a later build without --client-js removes the file.
