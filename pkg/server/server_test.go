@@ -3264,3 +3264,27 @@ func TestClientJSBatchesRouteFocusAndSkipsDuplicateHead(t *testing.T) {
 		}
 	}
 }
+
+func TestClientJSPreservesUnsentCheckedState(t *testing.T) {
+	app := New("CheckedTest", func(ctx *goxrt.Context) goxrt.Component {
+		return &rapidClickCounterComp{ctx: ctx}
+	})
+
+	recJS := httptest.NewRecorder()
+	app.ServeHTTP(recJS, httptest.NewRequest(http.MethodGet, "/_gox/client.js", nil))
+	if recJS.Code != http.StatusOK {
+		t.Fatalf("unexpected /_gox/client.js status: %d", recJS.Code)
+	}
+	js := recJS.Body.String()
+	for _, marker := range []string{
+		"const isCheckedControl =",
+		"cur.__goxServerChecked !== undefined",
+		"const userHasUnsentChecked = cur.checked !== prevServerChecked;",
+		"shouldSyncChecked = !hasInFlight && (!userHasUnsentChecked || serverChangedChecked);",
+		"cur.__goxServerChecked = nextChecked;",
+	} {
+		if !strings.Contains(js, marker) {
+			t.Fatalf("expected %q in /_gox/client.js", marker)
+		}
+	}
+}

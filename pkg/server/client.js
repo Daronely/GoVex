@@ -1291,9 +1291,13 @@
       const isTextControl =
         cur.tagName === "TEXTAREA" ||
         (cur.tagName === "INPUT" && cur.type !== "checkbox" && cur.type !== "radio");
+      const isCheckedControl =
+        cur.tagName === "INPUT" && (cur.type === "checkbox" || cur.type === "radio");
 
       let shouldSyncVal = true;
       let nextVal = "";
+      let shouldSyncChecked = true;
+      let nextChecked = false;
       if (isTextControl) {
         const prevServerVal =
           cur.__goxServerVal !== undefined
@@ -1322,11 +1326,24 @@
             : nextVal !== prevServerVal;
 
         shouldSyncVal = !isFocused || (!hasInFlight && !userHasUnsentEdits && serverChangedValue);
+      } else if (isCheckedControl) {
+        const prevServerChecked =
+          cur.__goxServerChecked !== undefined
+            ? cur.__goxServerChecked
+            : cur.hasAttribute("checked");
+        nextChecked = next.hasAttribute("checked");
+        const hasInFlight = (cur.__goxSentSeq || 0) > lastAck;
+        const userHasUnsentChecked = cur.checked !== prevServerChecked;
+        const serverChangedChecked = nextChecked !== prevServerChecked;
+        shouldSyncChecked = !hasInFlight && (!userHasUnsentChecked || serverChangedChecked);
       }
 
-      // Sync attributes (skip value overwrite on focused text inputs with newer local edits)
+      // Sync attributes (skip value/checked overwrite on controls with newer local edits)
       for (const attr of Array.from(next.attributes)) {
         if (isTextControl && attr.name === "value" && !shouldSyncVal) {
+          continue;
+        }
+        if (isCheckedControl && attr.name === "checked" && !shouldSyncChecked) {
           continue;
         }
         if (cur.getAttribute(attr.name) !== attr.value) {
@@ -1335,6 +1352,9 @@
       }
       for (const attr of Array.from(cur.attributes)) {
         if (isTextControl && attr.name === "value" && !shouldSyncVal) {
+          continue;
+        }
+        if (isCheckedControl && attr.name === "checked" && !shouldSyncChecked) {
           continue;
         }
         if (attr.name === "data-gox-pending" && pendingEls.has(cur)) {
@@ -1353,10 +1373,10 @@
         if (cur.tagName === "TEXTAREA") {
           return cur;
         }
-      } else if (cur.tagName === "INPUT" && (cur.type === "checkbox" || cur.type === "radio")) {
-        const hasInFlight = (cur.__goxSentSeq || 0) > lastAck;
-        if (!hasInFlight) {
-          cur.checked = next.hasAttribute("checked");
+      } else if (isCheckedControl) {
+        cur.__goxServerChecked = nextChecked;
+        if (shouldSyncChecked) {
+          cur.checked = nextChecked;
         }
       }
 
