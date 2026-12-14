@@ -40,6 +40,11 @@ func (c *compiler) emitImports() {
 		seen["math|math"] = true
 	}
 
+	if len(c.file.ServerFuncs) > 0 {
+		c.buf.WriteString("\t\"encoding/json\"\n")
+		seen["encoding/json|encoding/json"] = true
+	}
+
 	if len(c.file.Components) > 0 || c.usesRuntime || len(c.file.Routes) > 0 {
 		fmt.Fprintf(&c.buf, "\tgoxrt %q\n", RuntimeImportPath)
 		seen["goxrt|"+RuntimeImportPath] = true
