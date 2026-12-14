@@ -42,6 +42,7 @@ func (p *parser) parseFile() (*File, error) {
 			continue
 		}
 
+		start := p.pos
 		kw := p.peekIdent()
 		switch kw {
 		case "mod":
@@ -112,6 +113,7 @@ func (p *parser) parseFile() (*File, error) {
 			if err != nil {
 				return nil, err
 			}
+			appCfg.Start, appCfg.End = start, p.pos
 			file.App = appCfg
 
 		case "routes":
@@ -120,6 +122,7 @@ func (p *parser) parseFile() (*File, error) {
 			if err != nil {
 				return nil, err
 			}
+			rb.Start, rb.End = start, p.pos
 			file.Routes = append(file.Routes, rb)
 
 		case "export":
@@ -138,6 +141,7 @@ func (p *parser) parseFile() (*File, error) {
 				if err != nil {
 					return nil, err
 				}
+				rb.Start, rb.End = start, p.pos
 				file.Routes = append(file.Routes, rb)
 			default:
 				return nil, p.errf("expected 'component' or 'routes' after 'export', got %q", p.peekIdent())
