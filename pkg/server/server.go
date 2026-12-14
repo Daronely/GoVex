@@ -67,6 +67,9 @@ type App struct {
 	reqMu    sync.Mutex
 	inFlight int           // Requests currently being served (HTTP + hijacked WebSocket handlers)
 	idleCh   chan struct{} // Closed + cleared when inFlight drops to zero
+
+	rpcRateMu   sync.Mutex
+	rpcLimiters map[string]*rpcRateEntry
 }
 
 const (
