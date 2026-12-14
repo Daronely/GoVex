@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"errors"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -145,5 +147,40 @@ export component App() {
 	slices.Sort(want)
 	if !slices.Equal(changed, want) {
 		t.Fatalf("scanChanges = %v, want %v", changed, want)
+	}
+}
+
+func TestDevProxyHandlerServesOverlayOnQueuedRebuildError(t *testing.T) {
+	runner := &devRunner{readyCh: make(chan struct{})}
+
+	upstreamCalled := false
+	rp := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upstreamCalled = true
+		w.WriteHeader(http.StatusBadGateway)
+	})
+
+	handler := newDevProxyHandler(runner, rp)
+
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		handler.ServeHTTP(rec, req)
+		done <- rec
+	}()
+
+	// Give the goroutine a moment to block inside runner.waitReady.
+	time.Sleep(15 * time.Millisecond)
+	runner.setError("compile", "App.gox: unexpected token")
+
+	rec := <-done
+	if upstreamCalled {
+		t.Fatalf("expected reverse proxy not to be called when rebuild failed")
+	}
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+	if !strings.Contains(rec.Body.String(), "App.gox: unexpected token") {
+		t.Fatalf("expected error overlay body, got %q", rec.Body.String())
 	}
 }
