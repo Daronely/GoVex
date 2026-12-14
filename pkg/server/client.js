@@ -5,6 +5,7 @@
   const ssrMeta = document.querySelector('meta[name="gox-ssr"]');
   const initialSSRHash = (ssrMeta && ssrMeta.getAttribute("content")) || "";
 
+  const isStatic = root.hasAttribute("data-gox-static"); // Exported page without a server
   const isDev = root.getAttribute("data-gox-dev") === "1";
   const transitionMode = root.getAttribute("data-gox-transitions") || "none";
   const transitionsEnabled = transitionMode === "fade" || transitionMode === "slide";
@@ -26,6 +27,7 @@
   // Mark an event's trigger as pending until the server acknowledges its seq,
   // so apps can show loading/disabled states with [data-gox-pending] in pure CSS.
   function markPending(el, seq) {
+    if (isStatic) return; // Nothing will answer
     clearPending(el);
     pendingEls.set(el, seq);
     el.setAttribute("data-gox-pending", "1");
@@ -195,7 +197,7 @@
   let pendingScroll = null;
   let currentPath = location.pathname;
   let scrollTimer = null;
-  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  if ("scrollRestoration" in history && !isStatic) history.scrollRestoration = "manual";
 
   // The URL of a page of this app, or null when href is invalid or leads elsewhere.
   function routeURL(href) {
@@ -220,7 +222,7 @@
     () => {
       // While a navigation is in flight the URL is already the new route's,
       // but the scroll position still belongs to the old one.
-      if (pendingScroll) return;
+      if (pendingScroll || isStatic) return;
       if (scrollTimer) clearTimeout(scrollTimer);
       scrollTimer = setTimeout(() => {
         scrollTimer = null;
@@ -291,6 +293,8 @@
         send({ type: "recover", binds: collectBinds(root) });
       }
       hasConnectedOnce = true;
+      givenBack.clear(); // The new session starts every component from the beginning
+      waitingForServer.splice(0).forEach(repeatOnServer);
       setState("connected");
     };
 
@@ -374,8 +378,10 @@
             ? root.querySelector(`[data-gox-id="${CSS.escape(msg.target)}"]`) || root
             : root;
           const quick = parts && !msg.nav && target === root && shownHTML === before;
-          if (!quick || !morphChanged(html, parts)) morphRoot(target, html);
+          if (!quick || stopped || !morphChanged(html, parts)) morphRoot(target, html);
+          stopped = false;
           shownHTML = html;
+          runComponents();
           if (msg.nav) {
             handleRouteNavigation(msg.title);
           }
@@ -484,6 +490,149 @@
     return fn(vars);
   }
 
+  // ---- Components that run in the browser ----
+  //
+  // The server marks them with data-gox-client and sends their first HTML. components.js
+  // has the same component as JavaScript, so its events are handled here and the server
+  // is not asked. Patches leave these elements alone.
+  //
+  // JavaScript cannot always do what Go does, such as count past 2^53. The component then
+  // throws a RangeError, and everything the visitor did so far is repeated on the server,
+  // which runs the component from then on.
+
+  const components = typeof goxComponents === "undefined" ? {} : goxComponents;
+  const instances = new Map(); // By element
+  const givenBack = new Set(); // IDs of components the server runs after all
+  const waitingForServer = []; // Given back while there was no connection
+  const MAX_STEPS = 500; // Also in session_events.go
+  let rendering = null; // The instance whose HTML is being applied
+  let stopped = false; // The page shows something the server does not know about
+
+  function instanceOf(el) {
+    const owner = instances.size > 0 && el.closest("[data-gox-client]");
+    return (owner && instances.get(owner)) || null;
+  }
+
+  function runComponents() {
+    for (const el of instances.keys()) if (!root.contains(el)) instances.delete(el);
+    const shown = new Set();
+    for (const el of root.querySelectorAll("[data-gox-client]")) {
+      const name = el.getAttribute("data-gox-client");
+      const id = el.getAttribute("data-gox-client-id");
+      shown.add(id);
+      if (instances.has(el) || givenBack.has(id) || !Object.hasOwn(components, name)) continue;
+      const inst = { el, id, name, steps: [], lost: false, handlers: {}, binders: {} };
+      const ctx = {
+        NextEventID: () => `evt_${id}_${++inst.next}`,
+        RegisterHandler: (key, fn) => { inst.handlers[key] = fn; },
+        RegisterBinder: (key, fn) => { inst.binders[ctx.BindKey(key)] = fn; },
+        RegisterStyle: addRule,
+        BindKey: (key) => `${key}@${id}`,
+      };
+      try {
+        $rt.start();
+        const { styles, mount } = components[name];
+        inst.comp = mount($rt, styles, ctx);
+        // The element already shows this HTML. Rendering sets the handlers.
+        const tpl = document.createElement("template");
+        tpl.innerHTML = renderLocally(inst);
+        if (tpl.content.childNodes.length !== 1) continue; // Only a single element can be told apart from the page
+      } catch (err) {
+        if (!(err instanceof RangeError)) console.error(err);
+        continue;
+      }
+      instances.set(el, inst);
+    }
+    for (const id of givenBack) if (!shown.has(id)) givenBack.delete(id);
+  }
+
+  // Rules the server did not send, because its copy of the component never showed the
+  // element that needs them.
+  const rules = new Set();
+  function addRule(key, css) {
+    if (!css || rules.has(key)) return;
+    rules.add(key);
+    let el = document.getElementById("gox-client-styles");
+    if (!el) {
+      el = document.createElement("style");
+      el.id = "gox-client-styles";
+      document.head.appendChild(el);
+    }
+    el.append(css);
+  }
+
+  function renderLocally(inst) {
+    inst.handlers = {};
+    inst.binders = {};
+    inst.next = 0;
+    const w = { s: "" };
+    inst.comp.render(w);
+    return w.s;
+  }
+
+  // Handles an event in the browser. Returns false when el does not belong to a component
+  // that runs here.
+  function runLocally(el, id, value) {
+    const inst = instanceOf(el);
+    if (!inst) return false;
+    const step = { binds: collectBinds(inst.el), id: id || "", value: value === undefined ? null : value };
+    remember(inst, step);
+    let html;
+    try {
+      $rt.start();
+      for (const [key, val] of Object.entries(step.binds)) inst.binders[key]?.(val);
+      if (id) inst.handlers[id]?.(step.value === null ? [] : [step.value]);
+      html = renderLocally(inst);
+    } catch (err) {
+      if (!(err instanceof RangeError)) console.error(err);
+      giveBack(inst, err);
+      return true;
+    }
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html.trim();
+    const next = tpl.content.firstElementChild;
+    for (const name of ["data-gox-client", "data-gox-client-id"]) next.setAttribute(name, inst.el.getAttribute(name));
+    rendering = inst;
+    try {
+      morphNode(inst.el, next);
+    } finally {
+      rendering = null;
+    }
+    return true;
+  }
+
+  function remember(inst, step) {
+    const last = inst.steps[inst.steps.length - 1];
+    // Dragging a slider makes many steps that only set a number. The last one is enough.
+    const plain = (s) => !s.id && Object.values(s.binds).every((v) => /^(\d{1,15}|true|false)$/.test(v));
+    if (last && plain(last) && plain(step)) inst.steps.pop();
+    inst.steps.push(step);
+    if (inst.steps.length > MAX_STEPS) inst.lost = true;
+    if (inst.lost) inst.steps = [];
+  }
+
+  function giveBack(inst, err) {
+    if (isStatic) {
+      // There is no server to ask, so the page keeps what it shows.
+      console.error(`GoVex: ${inst.name} cannot do this in the browser: ${err.message}`);
+      instances.delete(inst.el);
+      return;
+    }
+    if (inst.lost || JSON.stringify(inst.steps).length > 100000) {
+      console.warn(`GoVex: ${inst.name} starts again, because too much happened to repeat it on the server`);
+      inst.steps = [];
+    }
+    instances.delete(inst.el);
+    stopped = true;
+    if (ws && ws.readyState === WebSocket.OPEN) repeatOnServer(inst);
+    else waitingForServer.push(inst);
+  }
+
+  function repeatOnServer(inst) {
+    givenBack.add(inst.id);
+    send({ type: "replay", steps: inst.steps });
+  }
+
   function readControlValue(el) {
     return el.type === "checkbox" ? String(el.checked) : el.value;
   }
@@ -493,7 +642,7 @@
     const binds = {};
     scope.querySelectorAll("[data-gox-bind]").forEach((el) => {
       const key = el.getAttribute("data-gox-bind");
-      if (!key) return;
+      if (!key || (scope === root && instanceOf(el))) return;
       const val = readControlValue(el);
       binds[key] = val;
       el.__goxLastSent = val;
@@ -506,6 +655,7 @@
 
   function dispatchInputOrLiveBind(target) {
     if (!root.contains(target)) return;
+    if (runLocally(target, target.getAttribute("data-gox-on-input"), readControlValue(target))) return;
     const seq = ++clientSeq;
     const val = readControlValue(target);
     target.__goxLastSent = val;
@@ -530,7 +680,7 @@
     }
 
     const link = e.target.closest("a[data-gox-link]");
-    if (link && root.contains(link)) {
+    if (link && root.contains(link) && !isStatic) {
       // The browser handles links to other sites, new tabs and downloads.
       const native = link.hasAttribute("download") || !/^(_self)?$/i.test(link.target);
       const url = native ? null : routeURL(link.getAttribute("href") || "/");
@@ -566,6 +716,7 @@
     const srvTarget = e.target.closest("[data-gox-on-click]");
     if (srvTarget && root.contains(srvTarget)) {
       const id = srvTarget.getAttribute("data-gox-on-click");
+      if (runLocally(srvTarget, id)) return;
       const seq = ++clientSeq;
       markPending(srvTarget, seq);
       send({ type: "event", id, seq, binds: collectBinds(root, seq) });
@@ -573,6 +724,7 @@
   });
 
   window.addEventListener("popstate", (e) => {
+    if (isStatic) return;
     // Back/forward always moves focus to the restored page content.
     suppressNextRouteFocus = false;
     const y = e.state && typeof e.state.goxY === "number" ? e.state.goxY : undefined;
@@ -592,6 +744,7 @@
     e.preventDefault();
     clearAllDebounces();
     const id = form.getAttribute("data-gox-on-submit");
+    if (runLocally(form, id)) return;
     const seq = ++clientSeq;
     markPending(form, seq);
     send({ type: "event", id, seq, binds: collectBinds(root, seq) });
@@ -621,7 +774,7 @@
     }
 
     let delay = 150;
-    if (isDiscrete) {
+    if (isDiscrete || instanceOf(target)) {
       delay = 0;
     } else if (target.hasAttribute("data-gox-live")) {
       const parsed = Number.parseInt(target.getAttribute("data-gox-live") || "150", 10);
@@ -658,6 +811,7 @@
     }
 
     const val = readControlValue(target);
+    if (runLocally(target, target.getAttribute("data-gox-on-change"), val)) return;
     if (target.hasAttribute("data-gox-on-change")) {
       const id = target.getAttribute("data-gox-on-change");
       const seq = ++clientSeq;
@@ -694,6 +848,7 @@
       if (!target || !root.contains(target)) return;
       clearAllDebounces();
       const id = target.getAttribute(srvAttr);
+      if (runLocally(target, id, withKey ? e.key : undefined)) return;
       const seq = ++clientSeq;
       const payload = { type: "event", id, seq, binds: collectBinds(root, seq) };
       if (withKey) payload.value = e.key;
@@ -799,6 +954,7 @@
   // when a handler clears the text that was just typed.
   function syncFields(selector) {
     for (const el of root.querySelectorAll(selector)) {
+      if (instanceOf(el)) continue;
       const next = el.cloneNode(true);
       if (el.__goxServerVal !== undefined) {
         if (el.tagName === "TEXTAREA" && !el.hasAttribute("value")) next.textContent = el.__goxServerVal;
@@ -923,7 +1079,7 @@
       cur = el.parent.nodes[el.index];
       if (!cur || cur.localName.toLowerCase() !== el.tag) return null;
     }
-    if (cur.childElementCount !== el.children) return null;
+    if (cur.childElementCount !== el.children || instances.has(cur)) return null;
     return (el.node = cur);
   }
 
@@ -931,8 +1087,8 @@
   // elements (empty keys count as unkeyed).
   function childKey(node) {
     if (!node || node.nodeType !== Node.ELEMENT_NODE) return null;
-    const key = node.getAttribute("data-gox-key");
-    return key === null || key === "" ? null : key;
+    // A component that runs in the browser keeps its state with its element.
+    return node.getAttribute("data-gox-key") || node.getAttribute("data-gox-client-id") || null;
   }
 
   function morphChildren(fromParent, toParent) {
@@ -1046,6 +1202,11 @@
     }
 
     if (cur.nodeType === Node.ELEMENT_NODE) {
+      const inst = instances.get(cur);
+      if (inst && inst !== rendering) {
+        if (next.getAttribute("data-gox-client-id") === inst.id && next.getAttribute("data-gox-client") === inst.name) return cur;
+        instances.delete(cur);
+      }
       const isTextControl =
         cur.tagName === "TEXTAREA" ||
         (cur.tagName === "INPUT" && cur.type !== "checkbox" && cur.type !== "radio");
@@ -1211,5 +1372,7 @@
     }
   }
 
-  connect();
+  runComponents();
+  if (isStatic) setState("static");
+  else connect();
 })();
