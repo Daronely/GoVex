@@ -139,8 +139,16 @@ func (c *compiler) validateAndResolveImports() error {
 					Line:     imp.Line,
 					Code:     "E001",
 					Severity: diag.Error,
-					Message:  fmt.Sprintf("unknown alias %q: no _mod.gox found in project", imp.From),
-					Hints:    []string{fmt.Sprintf("create _mod.gox at project root with: map { %s -> \"./core/...\" }", imp.From)},
+					Message: fmt.Sprintf(
+						"unknown alias %q: no _mod.gox found in project",
+						imp.From,
+					),
+					Hints: []string{
+						fmt.Sprintf(
+							"create _mod.gox at project root with: map { %s -> \"./core/...\" }",
+							imp.From,
+						),
+					},
 				})
 			}
 		}
@@ -279,7 +287,12 @@ func (c *compiler) validateGoImports(errs *diag.List) {
 				Code:     "E003",
 				Severity: diag.Error,
 				Message:  fmt.Sprintf("CSS file %q cannot be imported via Go import", goImp.Path),
-				Hints:    []string{fmt.Sprintf("declare an alias in _mod.gox and use: from \"css\" use %q", filepath.Base(goImp.Path))},
+				Hints: []string{
+					fmt.Sprintf(
+						"declare an alias in _mod.gox and use: from \"css\" use %q",
+						filepath.Base(goImp.Path),
+					),
+				},
 			})
 		} else if strings.HasPrefix(goImp.Path, "./") || strings.HasPrefix(goImp.Path, "../") {
 			*errs = append(*errs, diag.Diagnostic{
@@ -304,8 +317,12 @@ func (c *compiler) validateGoImportAliases(errs *diag.List) {
 				Line:     goImp.Line,
 				Code:     "E002",
 				Severity: diag.Error,
-				Message:  fmt.Sprintf("%q is a %s alias, not a Go package", goImp.Path, c.opts.ModFile.FileName),
-				Hints:    []string{fmt.Sprintf("use: from %q use { ... }", goImp.Path)},
+				Message: fmt.Sprintf(
+					"%q is a %s alias, not a Go package",
+					goImp.Path,
+					c.opts.ModFile.FileName,
+				),
+				Hints: []string{fmt.Sprintf("use: from %q use { ... }", goImp.Path)},
 			})
 		}
 	}
@@ -333,8 +350,20 @@ func (c *compiler) validateModuleAliasMatch(errs *diag.List) {
 							Line:     1,
 							Code:     "E030",
 							Severity: diag.Error,
-							Message:  fmt.Sprintf("\"mod %s\" does not match alias %q (%s:%d)", c.file.Module, entry.Alias, c.opts.ModFile.FileName, entry.Line),
-							Hints:    []string{fmt.Sprintf("change \"mod %s\" to \"mod %s\"", c.file.Module, entry.Alias)},
+							Message: fmt.Sprintf(
+								"\"mod %s\" does not match alias %q (%s:%d)",
+								c.file.Module,
+								entry.Alias,
+								c.opts.ModFile.FileName,
+								entry.Line,
+							),
+							Hints: []string{
+								fmt.Sprintf(
+									"change \"mod %s\" to \"mod %s\"",
+									c.file.Module,
+									entry.Alias,
+								),
+							},
 						})
 					}
 					break
@@ -353,7 +382,10 @@ func (c *compiler) resolveCSSImport(imp parser.GoxImport, targetPath string, err
 				Line:     imp.Line,
 				Code:     "E004",
 				Severity: diag.Error,
-				Message:  fmt.Sprintf("expected a .css file in from-use string import, got %q", fileName),
+				Message: fmt.Sprintf(
+					"expected a .css file in from-use string import, got %q",
+					fileName,
+				),
 			})
 			continue
 		}
@@ -363,7 +395,10 @@ func (c *compiler) resolveCSSImport(imp parser.GoxImport, targetPath string, err
 				Line:     imp.Line,
 				Code:     "E004",
 				Severity: diag.Error,
-				Message:  fmt.Sprintf("invalid CSS path %q: path traversal is not allowed", fileName),
+				Message: fmt.Sprintf(
+					"invalid CSS path %q: path traversal is not allowed",
+					fileName,
+				),
 			})
 			continue
 		}
@@ -404,8 +439,13 @@ func (c *compiler) resolveCSSImport(imp parser.GoxImport, targetPath string, err
 				Line:     imp.Line,
 				Code:     "E004",
 				Severity: diag.Error,
-				Message:  fmt.Sprintf("CSS file %q not found in alias %q (%s)", fileName, imp.From, targetPath),
-				Hints:    hints,
+				Message: fmt.Sprintf(
+					"CSS file %q not found in alias %q (%s)",
+					fileName,
+					imp.From,
+					targetPath,
+				),
+				Hints: hints,
 			})
 			continue
 		}
@@ -414,7 +454,11 @@ func (c *compiler) resolveCSSImport(imp parser.GoxImport, targetPath string, err
 }
 
 // resolveNamedGoxImport resolves `from "<alias>" use { Comp [as Alias], ... }` imports (E031).
-func (c *compiler) resolveNamedGoxImport(imp parser.GoxImport, modules map[string]*scannedGoxModule, errs *diag.List) {
+func (c *compiler) resolveNamedGoxImport(
+	imp parser.GoxImport,
+	modules map[string]*scannedGoxModule,
+	errs *diag.List,
+) {
 	for _, item := range imp.Items {
 		var foundMod string
 		var foundParams []parser.Param
@@ -451,7 +495,15 @@ func (c *compiler) resolveNamedGoxImport(imp parser.GoxImport, modules map[strin
 			modLabel := imp.From
 			if unexported != nil {
 				modLabel = unexportedMod
-				hints = append(hints, fmt.Sprintf("add \"export\" before \"component %s\" (%s:%d)", item.Name, filepath.Base(unexported.File), unexported.Line))
+				hints = append(
+					hints,
+					fmt.Sprintf(
+						"add \"export\" before \"component %s\" (%s:%d)",
+						item.Name,
+						filepath.Base(unexported.File),
+						unexported.Line,
+					),
+				)
 			} else if unexportedRoute != nil {
 				modLabel = unexportedMod
 				hints = append(hints, fmt.Sprintf("add \"export\" before \"routes %s\" (%s:%d)", item.Name, filepath.Base(unexportedRoute.File), unexportedRoute.Line))
@@ -487,7 +539,12 @@ func (c *compiler) resolveNamedGoxImport(imp parser.GoxImport, modules map[strin
 }
 
 // resolveNamespaceGoxImport resolves default / module namespace imports `from "ui" use ui [as alias]` (E030/E031).
-func (c *compiler) resolveNamespaceGoxImport(imp parser.GoxImport, targetPath string, modules map[string]*scannedGoxModule, errs *diag.List) {
+func (c *compiler) resolveNamespaceGoxImport(
+	imp parser.GoxImport,
+	targetPath string,
+	modules map[string]*scannedGoxModule,
+	errs *diag.List,
+) {
 	item := imp.Items[0]
 	modInfo, ok := modules[item.Name]
 	if !ok {
@@ -496,7 +553,12 @@ func (c *compiler) resolveNamespaceGoxImport(imp parser.GoxImport, targetPath st
 			Line:     imp.Line,
 			Code:     "E030",
 			Severity: diag.Error,
-			Message:  fmt.Sprintf("no GoX module \"mod %s\" found in %q (%s)", item.Name, imp.From, targetPath),
+			Message: fmt.Sprintf(
+				"no GoX module \"mod %s\" found in %q (%s)",
+				item.Name,
+				imp.From,
+				targetPath,
+			),
 		})
 		return
 	}

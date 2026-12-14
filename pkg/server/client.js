@@ -501,6 +501,7 @@
   // which runs the component from then on.
 
   const components = typeof goxComponents === "undefined" ? {} : goxComponents;
+  const childComponents = typeof goxChildComponents === "undefined" ? {} : goxChildComponents;
   const instances = new Map(); // By element
   const givenBack = new Set(); // IDs of components the server runs after all
   const waitingForServer = []; // Given back while there was no connection
@@ -521,14 +522,58 @@
       const id = el.getAttribute("data-gox-client-id");
       shown.add(id);
       if (instances.has(el) || givenBack.has(id) || !Object.hasOwn(components, name)) continue;
-      const inst = { el, id, name, steps: [], lost: false, handlers: {}, binders: {} };
-      const ctx = {
-        NextEventID: () => `evt_${id}_${++inst.next}`,
-        RegisterHandler: (key, fn) => { inst.handlers[key] = fn; },
-        RegisterBinder: (key, fn) => { inst.binders[ctx.BindKey(key)] = fn; },
-        RegisterStyle: addRule,
-        BindKey: (key) => `${key}@${id}`,
+      const inst = { el, id, name, steps: [], lost: false, handlers: {}, binders: {}, childMap: {} };
+      const makeCtx = (scope) => {
+        const prefix = scope ? scope + "_" : "";
+        let childNext = 0;
+        const c = {
+          NextEventID: () => (scope ? `evt_${id}_${prefix}${++childNext}` : `evt_${id}_${++inst.next}`),
+          RegisterHandler: (key, fn) => { inst.handlers[key] = fn; },
+          RegisterBinder: (key, fn) => { inst.binders[c.BindKey(key)] = fn; },
+          RegisterStyle: addRule,
+          BindKey: (key) => (scope ? `${key}@${id}_${scope}` : `${key}@${id}`),
+          ExecJS: (code, vars) => { runJS(code, vars || {}, false); },
+          EvalJS: (code, vars, zero) => {
+            try {
+              const val = runJS(code, vars || {}, true);
+              return [val === undefined || val === null ? zero : val, null];
+            } catch (err) {
+              return [zero, err];
+            }
+          },
+          CallServer: async (rpcName, args, wantTuple) => {
+            const resp = await fetch("/_gox/rpc", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: rpcName, args: args || [] }),
+            });
+            const data = await resp.json();
+            if (data && data.error) {
+              if (wantTuple) return [null, new Error(data.error)];
+              throw new Error(data.error);
+            }
+            const res = data ? data.result : null;
+            return wantTuple ? [res, null] : res;
+          },
+          RenderChild: (w, key, propsSig, childKey, argsFn) => {
+            const def = childComponents[childKey];
+            if (!def) throw new RangeError("missing client child component: " + childKey);
+            const slot = scope ? `${scope}_${key}` : String(key);
+            let entry = inst.childMap[slot];
+            if (!entry || entry.propsSig !== propsSig || entry.childKey !== childKey) {
+              const childCtx = makeCtx(slot);
+              const props = argsFn ? argsFn() : [];
+              entry = { propsSig, childKey, ctx: childCtx, comp: def.mount($rt, def.styles, childCtx, ...props) };
+              inst.childMap[slot] = entry;
+            }
+            entry.ctx._reset?.();
+            entry.comp.render(w);
+          },
+          _reset: () => { childNext = 0; },
+        };
+        return c;
       };
+      const ctx = makeCtx("");
       try {
         $rt.start();
         const { styles, mount } = components[name];
@@ -570,24 +615,9 @@
     return w.s;
   }
 
-  // Handles an event in the browser. Returns false when el does not belong to a component
-  // that runs here.
-  function runLocally(el, id, value) {
-    const inst = instanceOf(el);
-    if (!inst) return false;
-    const step = { binds: collectBinds(inst.el), id: id || "", value: value === undefined ? null : value };
-    remember(inst, step);
-    let html;
-    try {
-      $rt.start();
-      for (const [key, val] of Object.entries(step.binds)) inst.binders[key]?.(val);
-      if (id) inst.handlers[id]?.(step.value === null ? [] : [step.value]);
-      html = renderLocally(inst);
-    } catch (err) {
-      if (!(err instanceof RangeError)) console.error(err);
-      giveBack(inst, err);
-      return true;
-    }
+  function finishLocalRender(inst) {
+    $rt.start();
+    const html = renderLocally(inst);
     const tpl = document.createElement("template");
     tpl.innerHTML = html.trim();
     const next = tpl.content.firstElementChild;
@@ -597,6 +627,43 @@
       morphNode(inst.el, next);
     } finally {
       rendering = null;
+    }
+  }
+
+  // Handles an event in the browser. Returns false when el does not belong to a component
+  // that runs here.
+  function runLocally(el, id, value) {
+    const inst = instanceOf(el);
+    if (!inst) return false;
+    const step = { binds: collectBinds(inst.el), id: id || "", value: value === undefined ? null : value };
+    remember(inst, step);
+    let maybePromise;
+    try {
+      $rt.start();
+      for (const [key, val] of Object.entries(step.binds)) inst.binders[key]?.(val);
+      if (id) maybePromise = inst.handlers[id]?.(step.value === null ? [] : [step.value]);
+      if (maybePromise && typeof maybePromise.then === "function") {
+        maybePromise.then(
+          () => {
+            try {
+              finishLocalRender(inst);
+            } catch (err) {
+              if (!(err instanceof RangeError)) console.error(err);
+              giveBack(inst, err);
+            }
+          },
+          (err) => {
+            if (!(err instanceof RangeError)) console.error(err);
+            giveBack(inst, err);
+          }
+        );
+        return true;
+      }
+      finishLocalRender(inst);
+    } catch (err) {
+      if (!(err instanceof RangeError)) console.error(err);
+      giveBack(inst, err);
+      return true;
     }
     return true;
   }

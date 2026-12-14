@@ -53,7 +53,7 @@ export component App() {
 		}
 	}
 	js := readExported(t, outDir, "_gox/components.js")
-	if !strings.Contains(js, `goxComponents["ui.Counter.`) || strings.Contains(js, "ui.Label") || !strings.Contains(js, "display:flex") {
+	if !strings.Contains(js, `goxComponents["ui.Counter.`) || !strings.Contains(js, `goxChildComponents["ui.Label"]`) || strings.Contains(js, `goxComponents["ui.Label"]`) || !strings.Contains(js, "display:flex") {
 		t.Errorf("unexpected components.js:\n%s", js)
 	}
 	readExported(t, outDir, "_gox/client.js")

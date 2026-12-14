@@ -981,7 +981,7 @@ func (t *translator) emitRenderChild(x *ast.CallExpr) string {
 	if ctorObj == nil || ctorObj.Pkg() == nil {
 		return t.refuse("has a child component")
 	}
-	compName := strings.TrimPrefix(ctorObj.Name(), "New")
+	compName := strings.TrimPrefix(strings.TrimPrefix(ctorObj.Name(), "New"), "new")
 	childKey := ctorObj.Pkg().Name() + "." + compName
 	if !slices.Contains(t.children, childKey) {
 		t.children = append(t.children, childKey)
@@ -1451,6 +1451,12 @@ func (t *translator) write(x *ast.CallExpr) {
 		v := t.expr(x.Args[1])
 		t.emit("w.s += %s;\n", v)
 		return
+	}
+	if sel, ok := x.Fun.(*ast.SelectorExpr); ok {
+		if p, isPtr := t.typeOf(sel.X).(*types.Pointer); isPtr && isRuntimeType(p.Elem(), "Context") && sel.Sel.Name == "RenderChild" {
+			t.emit("%s;\n", t.emitRenderChild(x))
+			return
+		}
 	}
 	if !strings.HasSuffix(path, "pkg/runtime") {
 		t.expr(x) // Records why it cannot be translated

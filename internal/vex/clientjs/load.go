@@ -81,12 +81,14 @@ func TranslateDir(dir, genDir string, env []string) ([]Package, error) {
 	sort.Slice(pkgs, func(i, j int) bool { return pkgs[i].ImportPath < pkgs[j].ImportPath })
 
 	// Refuse any translated parent component whose child component stayed on the server.
+	compKey := func(pkgName string, c Component) string {
+		return pkgName + "." + strings.TrimPrefix(strings.TrimPrefix(c.Name, "New"), "new")
+	}
 	translated := map[string]bool{}
 	for _, p := range pkgs {
 		for _, c := range p.Components {
 			if c.JS != "" {
-				key := p.Name + "." + strings.TrimSuffix(c.Type, "Component")
-				translated[key] = true
+				translated[compKey(p.Name, c)] = true
 			}
 		}
 	}
@@ -103,8 +105,7 @@ func TranslateDir(dir, genDir string, env []string) ([]Package, error) {
 					if !translated[childKey] {
 						c.Reasons = append(c.Reasons, "uses server-only child component "+childKey)
 						c.JS = ""
-						key := pkgs[pi].Name + "." + strings.TrimSuffix(c.Type, "Component")
-						delete(translated, key)
+						delete(translated, compKey(pkgs[pi].Name, *c))
 						changed = true
 						break
 					}
@@ -196,7 +197,7 @@ func Register(p Package, c Component, header string) string {
 		}
 	}
 	sort.Strings(imports)
-	compKey := p.Name + "." + strings.TrimSuffix(c.Type, "Component")
+	compKey := p.Name + "." + strings.TrimPrefix(strings.TrimPrefix(c.Name, "New"), "new")
 	if c.Props > 0 {
 		args := []string{strconv.Quote(compKey), strconv.Quote(c.JS), strconv.Quote(Runtime)}
 		return fmt.Sprintf("%s\npackage %s\n\nimport (\n%s)\n\nfunc init() {\n\tgoxrt.RegisterClientChild(%s)\n}\n",
