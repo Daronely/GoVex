@@ -21,7 +21,8 @@ var clientComponents struct {
 	runtime string
 	script  string // Built on first use
 	names   map[reflect.Type]string
-	js      map[string]string // By name
+	js      map[string]string // Root components by hashed name
+	childJS map[string]string // Child components by "pkg.Comp"
 }
 
 // RegisterClient is called by generated code. js is a JavaScript function that returns the
@@ -41,13 +42,36 @@ func RegisterClient(comp Component, name, js, runtime string, styles ...any) {
 	c.Lock()
 	defer c.Unlock()
 	if c.names == nil {
-		c.names, c.js = map[reflect.Type]string{}, map[string]string{}
+		c.names, c.js, c.childJS = map[reflect.Type]string{}, map[string]string{}, map[string]string{}
 	}
 	// The hash keeps a tab that was open during an upgrade from running the old code for
 	// a component that changed.
 	sum := sha256.Sum256([]byte(runtime + js))
-	name += "." + hex.EncodeToString(sum[:4])
-	c.names[reflect.TypeOf(comp)], c.js[name] = name, js
+	hashed := name + "." + hex.EncodeToString(sum[:4])
+	c.names[reflect.TypeOf(comp)], c.js[hashed], c.childJS[name] = hashed, js, js
+	c.runtime, c.script = runtime, ""
+}
+
+// RegisterClientChild registers a translated component that takes props, so translated
+// parent components can render it in the browser via ctx.RenderChild.
+func RegisterClientChild(name, js, runtime string, styles ...any) {
+	list := make([]clientStyle, len(styles))
+	for i, s := range styles {
+		list[i] = newClientStyle(s)
+	}
+	data, err := json.Marshal(list)
+	if err != nil {
+		panic(err)
+	}
+	js = "{styles: " + string(data) + ", mount: " + strings.TrimSpace(js) + "}"
+
+	c := &clientComponents
+	c.Lock()
+	defer c.Unlock()
+	if c.childJS == nil {
+		c.childJS = map[string]string{}
+	}
+	c.childJS[name] = js
 	c.runtime, c.script = runtime, ""
 }
 
@@ -56,16 +80,24 @@ func ClientScript() string {
 	c := &clientComponents
 	c.Lock()
 	defer c.Unlock()
-	if c.script == "" && len(c.js) > 0 {
+	if c.script == "" && (len(c.js) > 0 || len(c.childJS) > 0) {
 		names := make([]string, 0, len(c.js))
 		for name := range c.js {
 			names = append(names, name)
 		}
 		sort.Strings(names)
+		childNames := make([]string, 0, len(c.childJS))
+		for name := range c.childJS {
+			childNames = append(childNames, name)
+		}
+		sort.Strings(childNames)
 		var b strings.Builder
-		b.WriteString(c.runtime + "\nconst goxComponents = {};\n")
+		b.WriteString(c.runtime + "\nconst goxComponents = {};\nconst goxChildComponents = {};\n")
 		for _, name := range names {
 			b.WriteString("goxComponents[" + strconv.Quote(name) + "] = " + c.js[name] + ";\n")
+		}
+		for _, name := range childNames {
+			b.WriteString("goxChildComponents[" + strconv.Quote(name) + "] = " + c.childJS[name] + ";\n")
 		}
 		c.script = b.String()
 	}
