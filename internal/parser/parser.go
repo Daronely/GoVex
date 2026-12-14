@@ -87,6 +87,22 @@ func (p *parser) parseFile() (*File, error) {
 			}
 			file.GoDecls = append(file.GoDecls, decl)
 
+		case "server":
+			if file.Module == "" {
+				return nil, p.errf("missing 'mod <name>' before top-level %q declaration", kw)
+			}
+			seenDecl = true
+			p.readIdent() // consume "server"
+			p.skipWhitespaceAndComments()
+			if p.peekIdent() != "func" {
+				return nil, p.errf("expected 'func' after 'server', got %q", p.peekIdent())
+			}
+			decl, err := p.parseGoDecl("func")
+			if err != nil {
+				return nil, err
+			}
+			file.ServerFuncs = append(file.ServerFuncs, decl)
+
 		case "app":
 			if file.App != nil {
 				return nil, p.errf("duplicate 'app' configuration block")
