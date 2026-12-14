@@ -67,7 +67,10 @@
   }
 
   const headMarker = "gox-head";
+  let lastAppliedHead = null;
   function applyHead(html) {
+    if (html === lastAppliedHead) return;
+    lastAppliedHead = html;
     const existing = [];
     for (const node of Array.from(document.head.childNodes)) {
       if (node.nodeType === Node.COMMENT_NODE && node.nodeValue === headMarker) {
@@ -259,15 +262,26 @@
     window.scrollTo(0, history.state.goxY);
   }
 
+  let routeFrame = 0;
   function handleRouteNavigation(title) {
     const text = typeof title === "string" && title.trim() !== "" ? title : document.title;
     announceRoute(text);
-    applyRouteScroll();
+    let moveFocus = true;
     if (suppressNextRouteFocus) {
       suppressNextRouteFocus = false;
-      return;
+      moveFocus = false;
     }
-    focusRouteTarget();
+    const finish = () => {
+      routeFrame = 0;
+      applyRouteScroll();
+      if (moveFocus) focusRouteTarget();
+    };
+    if (typeof requestAnimationFrame === "function") {
+      if (routeFrame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(routeFrame);
+      routeFrame = requestAnimationFrame(finish);
+    } else {
+      finish();
+    }
   }
 
   function connect() {
