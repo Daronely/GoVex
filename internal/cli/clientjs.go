@@ -23,9 +23,40 @@ func (b *Builder) translateClientJS() ([]clientjs.Package, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Collect child components transitively referenced by browser-runnable root components.
+	byKey := map[string]clientjs.Component{}
+	for _, p := range pkgs {
+		for _, c := range p.Components {
+			if c.JS != "" {
+				key := p.Name + "." + strings.TrimSuffix(c.Type, "Component")
+				byKey[key] = c
+			}
+		}
+	}
+	needed := map[string]bool{}
+	var mark func(c clientjs.Component)
+	mark = func(c clientjs.Component) {
+		for _, childKey := range c.Children {
+			if !needed[childKey] {
+				needed[childKey] = true
+				if child, ok := byKey[childKey]; ok {
+					mark(child)
+				}
+			}
+		}
+	}
+	for _, p := range pkgs {
+		for _, c := range p.Components {
+			if c.RunsInBrowser() {
+				mark(c)
+			}
+		}
+	}
+
 	for _, p := range pkgs {
 		for i, c := range p.Components {
-			if c.JS == "" {
+			key := p.Name + "." + strings.TrimSuffix(c.Type, "Component")
+			if !c.RunsInBrowser() && !needed[key] {
 				continue
 			}
 			// The name ends in _gox.go so that a later build without --client-js removes the file.

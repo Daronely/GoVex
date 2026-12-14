@@ -157,7 +157,7 @@ func (im importerFor) Import(path string) (*types.Package, error) {
 func (im *importer) check(l *listed, info *types.Info) (*types.Package, []*ast.File, error) {
 	var files []*ast.File
 	for _, name := range l.GoFiles {
-		f, err := parser.ParseFile(im.fset, filepath.Join(l.Dir, name), nil, parser.SkipObjectResolution)
+		f, err := parser.ParseFile(im.fset, filepath.Join(l.Dir, name), nil, parser.SkipObjectResolution|parser.ParseComments)
 		if f == nil {
 			return nil, nil, err
 		}
