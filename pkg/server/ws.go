@@ -36,6 +36,16 @@ func parseWSOrigin(origin string) (*url.URL, bool) {
 	return u, true
 }
 
+func sameOriginSchemeOK(originScheme, reqScheme string) bool {
+	if strings.EqualFold(originScheme, reqScheme) {
+		return true
+	}
+	// Behind a TLS-terminating reverse proxy without TrustProxy enabled, the
+	// backend sees http while the browser sends an https Origin for the same host.
+	// Never allow an http Origin when the request itself is https.
+	return strings.EqualFold(reqScheme, "http") && strings.EqualFold(originScheme, "https")
+}
+
 func checkSameOrigin(r *http.Request) bool {
 	origin := r.Header.Get("Origin")
 	if origin == "" {
@@ -49,7 +59,7 @@ func checkSameOrigin(r *http.Request) bool {
 	if r.TLS != nil || (r.URL != nil && strings.EqualFold(r.URL.Scheme, "https")) {
 		reqScheme = "https"
 	}
-	return strings.EqualFold(u.Scheme, reqScheme) && strings.EqualFold(u.Host, r.Host)
+	return sameOriginSchemeOK(u.Scheme, reqScheme) && strings.EqualFold(u.Host, r.Host)
 }
 
 // checkSameOrigin is checkSameOrigin for an App: behind a trusted reverse
@@ -64,7 +74,7 @@ func (a *App) checkSameOrigin(r *http.Request) bool {
 	if !ok {
 		return false
 	}
-	return strings.EqualFold(u.Scheme, a.effectiveScheme(r)) && strings.EqualFold(u.Host, a.effectiveHost(r))
+	return sameOriginSchemeOK(u.Scheme, a.effectiveScheme(r)) && strings.EqualFold(u.Host, a.effectiveHost(r))
 }
 
 // originAllowed reports whether origin matches one of the configured allowlist

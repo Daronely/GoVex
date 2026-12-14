@@ -1195,4 +1195,15 @@ func TestCheckSameOriginRequiresMatchingScheme(t *testing.T) {
 	if !app.checkSameOrigin(proxied) {
 		t.Fatal("App.checkSameOrigin rejected matching https:// Origin behind trusted proxy")
 	}
+
+	// TLS-terminating proxy preserving Host without TrustProxy enabled (e.g. Render)
+	untrustedTLSProxy := httptest.NewRequest(http.MethodGet, "http://app.example.com/_gox/ws", nil)
+	untrustedTLSProxy.Host = "app.example.com"
+	untrustedTLSProxy.Header.Set("Origin", "https://app.example.com")
+	appNoProxy := New("Test", func(ctx *goxrt.Context) goxrt.Component {
+		return &staticTextComp{html: "<p>hi</p>"}
+	})
+	if !appNoProxy.checkSameOrigin(untrustedTLSProxy) {
+		t.Fatal("App.checkSameOrigin rejected https:// same-host Origin behind TLS-terminating proxy")
+	}
 }
