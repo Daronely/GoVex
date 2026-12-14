@@ -37,8 +37,17 @@ type Component struct {
 	Type  string // Name of the Go type, such as CounterComponent
 	Props int    // Number of parameters besides ctx
 
+	// Children lists child component keys ("pkg.Comp") invoked via RenderChild.
+	Children []string
+
 	// Reasons say why the component has to stay on the server, in source order.
 	Reasons []string
+}
+
+type serverFuncInfo struct {
+	rpcName   string
+	returns   int
+	returnsGo bool // true when return signature is (T, error)
 }
 
 const maxSafeInt = 1<<53 - 1
@@ -60,6 +69,11 @@ type translator struct {
 	del     ast.Expr                // The slices.Delete call whose result replaces its argument
 	reasons []string
 
+	serverFuncs   map[types.Object]serverFuncInfo
+	children      []string
+	asyncHandlers map[*ast.FuncLit]bool
+	inHandler     *ast.FuncLit
+
 	styleWrites bool // Some local style is changed after it was made
 
 	written map[string]bool                 // Slice types written in place anywhere in the component
@@ -73,6 +87,7 @@ type translator struct {
 
 // Translate translates every component constructor in files.
 func Translate(files []*ast.File, pkg *types.Package, info *types.Info) []Component {
+	sfs := collectServerFuncs(files, info)
 	var out []Component
 	for _, f := range files {
 		for _, d := range f.Decls {
@@ -80,8 +95,47 @@ func Translate(files []*ast.File, pkg *types.Package, info *types.Info) []Compon
 			if !ok || !isConstructor(fn) {
 				continue
 			}
-			t := &translator{info: info, pkg: pkg, names: map[types.Object]string{}, taken: map[string]bool{}, imports: map[string]string{}, local: map[types.Object]string{}}
+			t := &translator{
+				info:          info,
+				pkg:           pkg,
+				names:         map[types.Object]string{},
+				taken:         map[string]bool{},
+				imports:       map[string]string{},
+				local:         map[types.Object]string{},
+				serverFuncs:   sfs,
+				asyncHandlers: map[*ast.FuncLit]bool{},
+			}
 			out = append(out, t.component(fn))
+		}
+	}
+	return out
+}
+
+func collectServerFuncs(files []*ast.File, info *types.Info) map[types.Object]serverFuncInfo {
+	out := map[types.Object]serverFuncInfo{}
+	for _, f := range files {
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Doc == nil {
+				continue
+			}
+			for _, comment := range fn.Doc.List {
+				if rpcName, found := strings.CutPrefix(strings.TrimSpace(comment.Text), "//gox:serverfunc "); found {
+					obj := info.Defs[fn.Name]
+					if obj == nil {
+						continue
+					}
+					nRes := 0
+					if fn.Type.Results != nil {
+						nRes = fn.Type.Results.NumFields()
+					}
+					out[obj] = serverFuncInfo{
+						rpcName:   strings.TrimSpace(rpcName),
+						returns:   nRes,
+						returnsGo: nRes == 2,
+					}
+				}
+			}
 		}
 	}
 	return out
@@ -119,7 +173,7 @@ func (t *translator) component(fn *ast.FuncDecl) Component {
 	}
 	t.flush()
 
-	c := Component{Name: fn.Name.Name, Type: fn.Type.Results.List[0].Type.(*ast.StarExpr).X.(*ast.Ident).Name, Props: len(params) - 3, Styles: t.styles, Imports: t.imports, Reasons: t.reasons}
+	c := Component{Name: fn.Name.Name, Type: fn.Type.Results.List[0].Type.(*ast.StarExpr).X.(*ast.Ident).Name, Props: len(params) - 3, Children: t.children, Styles: t.styles, Imports: t.imports, Reasons: t.reasons}
 	if len(c.Reasons) == 0 {
 		c.JS = fmt.Sprintf("function %s(%s) {\nconst $comp = {};\n%s}\n", c.Name, strings.Join(params, ", "), t.out.String())
 	}
@@ -616,6 +670,9 @@ func (t *translator) call(x *ast.CallExpr) string {
 		return t.conversion(x)
 	}
 	if id, ok := ast.Unparen(x.Fun).(*ast.Ident); ok {
+		if sf, isSF := t.serverFuncCall(id); isSF {
+			return t.emitServerFuncCall(sf, x.Args)
+		}
 		switch t.info.Uses[id].(type) {
 		case *types.Builtin:
 			return t.builtin(id.Name, x)
@@ -643,8 +700,17 @@ func (t *translator) call(x *ast.CallExpr) string {
 		switch name {
 		case "Ternary":
 			return fmt.Sprintf("$rt.ternary(%s)", t.args(x.Args))
+		case "PropsSig":
+			return fmt.Sprintf("JSON.stringify([%s])", t.args(x.Args))
 		case "EvalJS":
-			return t.refuse("waits for a value from @js")
+			if len(x.Args) < 3 {
+				return t.refuse("calls EvalJS with unexpected arguments")
+			}
+			zero := "null"
+			if tup, ok := t.typeOf(x).(*types.Tuple); ok && tup.Len() >= 1 {
+				zero = t.zero(tup.At(0).Type())
+			}
+			return fmt.Sprintf("ctx.EvalJS(%s, %s, %s)", t.expr(x.Args[1]), t.jsVars(x.Args[2]), zero)
 		}
 	case path == "fmt":
 		return t.format(name, x)
@@ -676,9 +742,12 @@ func (t *translator) call(x *ast.CallExpr) string {
 			case "NextEventID", "RegisterHandler", "RegisterBinder", "BindKey":
 				return fmt.Sprintf("ctx.%s(%s)", sel.Sel.Name, t.args(x.Args))
 			case "RenderChild":
-				return t.refuse("has a child component")
+				return t.emitRenderChild(x)
 			case "ExecJS":
-				return t.refuse("runs @js from a Go handler")
+				if len(x.Args) < 2 {
+					return t.refuse("calls ExecJS with unexpected arguments")
+				}
+				return fmt.Sprintf("ctx.ExecJS(%s, %s)", t.expr(x.Args[0]), t.jsVars(x.Args[1]))
 			}
 		}
 		if _, ok := sel.X.(*ast.CallExpr); ok {
@@ -835,12 +904,90 @@ func (t *translator) function(x *ast.FuncLit) string {
 			params = append(params, t.declare(n))
 		}
 	}
-	return "(" + strings.Join(params, ", ") + ") => {\n" + t.nested(func() {
+	prevHandler := t.inHandler
+	t.inHandler = x
+	body := t.nested(func() {
 		labels, ranged := t.labels, t.ranged
 		t.labels, t.ranged = nil, nil
 		t.block(x.Body.List, x)
 		t.labels, t.ranged = labels, ranged
-	}) + "}"
+	})
+	t.inHandler = prevHandler
+	prefix := ""
+	if t.asyncHandlers[x] {
+		prefix = "async "
+	}
+	return prefix + "(" + strings.Join(params, ", ") + ") => {\n" + body + "}"
+}
+
+func (t *translator) serverFuncCall(id *ast.Ident) (serverFuncInfo, bool) {
+	if obj := t.info.Uses[id]; obj != nil {
+		sf, ok := t.serverFuncs[obj]
+		return sf, ok
+	}
+	return serverFuncInfo{}, false
+}
+
+func (t *translator) emitServerFuncCall(sf serverFuncInfo, args []ast.Expr) string {
+	if t.inHandler == nil {
+		return t.refuse("calls server func %s during render", sf.rpcName)
+	}
+	t.asyncHandlers[t.inHandler] = true
+	return fmt.Sprintf("(await ctx.CallServer(%q, [%s], %t))", sf.rpcName, t.args(args), sf.returnsGo)
+}
+
+func (t *translator) jsVars(arg ast.Expr) string {
+	if t.info.Types[arg].IsNil() {
+		return "{}"
+	}
+	lit, ok := ast.Unparen(arg).(*ast.CompositeLit)
+	if !ok {
+		return t.refuse("passes non-literal vars to @js")
+	}
+	var pairs []string
+	for _, el := range lit.Elts {
+		kv, ok := el.(*ast.KeyValueExpr)
+		if !ok {
+			return t.refuse("passes non-keyed vars to @js")
+		}
+		pairs = append(pairs, fmt.Sprintf("%s: %s", t.expr(kv.Key), t.value(kv.Value)))
+	}
+	return "{" + strings.Join(pairs, ", ") + "}"
+}
+
+func (t *translator) emitRenderChild(x *ast.CallExpr) string {
+	if len(x.Args) < 4 {
+		return t.refuse("calls RenderChild with unexpected arguments")
+	}
+	lit, ok := ast.Unparen(x.Args[3]).(*ast.FuncLit)
+	if !ok || lit.Body == nil || len(lit.Body.List) != 1 {
+		return t.refuse("has a child component")
+	}
+	ret, ok := lit.Body.List[0].(*ast.ReturnStmt)
+	if !ok || len(ret.Results) != 1 {
+		return t.refuse("has a child component")
+	}
+	ctorCall, ok := ast.Unparen(ret.Results[0]).(*ast.CallExpr)
+	if !ok || len(ctorCall.Args) < 1 {
+		return t.refuse("has a child component")
+	}
+	var ctorObj *types.Func
+	switch fn := ast.Unparen(ctorCall.Fun).(type) {
+	case *ast.Ident:
+		ctorObj, _ = t.info.Uses[fn].(*types.Func)
+	case *ast.SelectorExpr:
+		ctorObj, _ = t.info.Uses[fn.Sel].(*types.Func)
+	}
+	if ctorObj == nil || ctorObj.Pkg() == nil {
+		return t.refuse("has a child component")
+	}
+	compName := strings.TrimPrefix(ctorObj.Name(), "New")
+	childKey := ctorObj.Pkg().Name() + "." + compName
+	if !slices.Contains(t.children, childKey) {
+		t.children = append(t.children, childKey)
+	}
+	propArgs := t.args(ctorCall.Args[1:])
+	return fmt.Sprintf("ctx.RenderChild(w, %s, %s, %q, () => [%s])", t.expr(x.Args[1]), t.expr(x.Args[2]), childKey, propArgs)
 }
 
 // nested returns what fn emits instead of adding it to the output.
@@ -1063,7 +1210,17 @@ func (t *translator) pair(x *ast.AssignStmt) {
 	var val string
 	switch r := x.Rhs[0].(type) {
 	case *ast.CallExpr:
+		if id, isIdent := ast.Unparen(r.Fun).(*ast.Ident); isIdent {
+			if sf, isSF := t.serverFuncCall(id); isSF && sf.returnsGo {
+				val = t.emitServerFuncCall(sf, r.Args)
+				break
+			}
+		}
 		path, name := t.packageFunc(r.Fun)
+		if strings.HasSuffix(path, "pkg/runtime") && name == "EvalJS" {
+			val = t.expr(r)
+			break
+		}
 		if path != "strconv" || (name != "Atoi" && name != "ParseFloat" && name != "ParseInt") {
 			t.refuse("calls %s", types.ExprString(r.Fun))
 			return

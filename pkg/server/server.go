@@ -132,6 +132,7 @@ func (a *App) initRoutes() {
 	a.mux.HandleFunc("/_gox/client.js", a.handleClientJS)
 	a.mux.HandleFunc("/_gox/ws", a.handleWS)
 	a.mux.HandleFunc("/_gox/components.js", a.handleComponentsJS)
+	a.mux.HandleFunc("/_gox/rpc", a.handleRPC)
 }
 
 func (a *App) rebuildHandler() {
