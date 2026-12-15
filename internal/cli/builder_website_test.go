@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -16,7 +15,6 @@ func TestWebsiteRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.ForceEmbeddedSDK = true
 	if _, _, _, err := b.CompileGox(); err != nil {
 		t.Fatalf("compile website: %v", err)
 	}
@@ -36,28 +34,6 @@ func TestWebsiteRoutes(t *testing.T) {
 		t.Fatalf("generated website route tests failed: %v\n%s", err, out)
 	}
 }
-
-// The site embeds copies of docs/*.md because go:embed cannot leave its module.
-func TestWebsiteGuidesMatchDocs(t *testing.T) {
-	root := detectGoXRepoRoot()
-	docs, err := filepath.Glob(filepath.Join(root, "docs", "*.md"))
-	if err != nil || len(docs) == 0 {
-		t.Fatalf("no docs found: %v", err)
-	}
-	for _, doc := range docs {
-		want, err := os.ReadFile(doc)
-		if err != nil {
-			t.Fatal(err)
-		}
-		name := filepath.Base(doc)
-		got, err := os.ReadFile(filepath.Join(root, "website", "core", "guides", "content", name))
-		if err != nil || normalizeEOL(got) != normalizeEOL(want) {
-			t.Errorf("website guide is out of date, run: cp docs/%s website/core/guides/content/", name)
-		}
-	}
-}
-
-func normalizeEOL(b []byte) string { return strings.ReplaceAll(string(b), "\r\n", "\n") }
 
 const websiteRoutesTest = `package main
 

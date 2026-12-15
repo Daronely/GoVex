@@ -1,18 +1,13 @@
 // Package guides serves the repository's docs/*.md files as pages of the site.
-//
-// go:embed cannot reach outside the website module, so content/ holds copies.
-// TestWebsiteGuidesMatchDocs fails when a copy is out of date.
 package guides
 
 import (
-	"embed"
 	"regexp"
 	"strings"
 	"sync"
-)
 
-//go:embed content/*.md
-var content embed.FS
+	"github.com/newoxanamerym/GoVex/docs"
+)
 
 // Guide is one rendered documentation page.
 type Guide struct {
@@ -40,7 +35,7 @@ var index = []Guide{
 var load = sync.OnceValue(func() []Guide {
 	all := make([]Guide, len(index))
 	for i, g := range index {
-		src, err := content.ReadFile("content/" + g.Slug + ".md")
+		src, err := docs.Files.ReadFile(g.Slug + ".md")
 		if err != nil {
 			panic(err) // The file list is fixed at build time.
 		}
