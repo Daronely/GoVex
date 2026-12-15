@@ -138,8 +138,12 @@ body.dark .start .px {
   width: 20px;
   height: 20px;
   background: currentColor;
-  -webkit-mask: center / contain no-repeat;
-  mask: center / contain no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
 }
 
 /* Header (mobile drawer state toggled on body) */
@@ -165,3 +169,28 @@ body.dark .start .px {
   }
 }
 
+/* Connection state & reduced motion */
+#gox-root[data-gox-state="reconnecting"] .offline {
+  display: flex;
+  animation: wait 0.01s 1.2s backwards;
+}
+@keyframes wait {
+  from {
+    visibility: hidden;
+  }
+}
+#gox-root[data-gox-state="static"] .static-note {
+  display: block;
+}
+#gox-root[data-gox-state="static"] .live-only,
+#gox-root:not([data-gox-state="static"]) .static-only {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation-duration: 0.01ms !important;
+  }
+}

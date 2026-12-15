@@ -6,11 +6,11 @@ import "github.com/newoxanamerym/GoVex/pkg/styles"
 var (
 	Hero = styles.Style{
 		Position: "relative",
-		Bg:       "url(/art/hero-bg.jpg) center / cover no-repeat #eef6ff",
+		Bg:       "url(/art/hero-bg.jpg) right center / cover no-repeat #eef6ff",
 		Color:    "var(--ink)",
 		Overflow: "hidden",
 		Dark: &styles.Style{
-			Bg: "radial-gradient(900px 480px at 85% 30%, rgba(0, 87, 255, 0.28), transparent 70%), linear-gradient(180deg, #0d172e 0%, #0b1120 100%)",
+			Bg: "url(/art/hero-bg-dark.jpg) right center / cover no-repeat #0b1120",
 		},
 	}
 
@@ -51,7 +51,7 @@ var (
 	}
 
 	Mascot = styles.Style{
-		Display: "block",
+		Display: "none",
 		Width:   "min(330px, 100%)",
 		Height:  "auto",
 		Margin:  "0 0 0 auto",

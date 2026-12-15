@@ -1,6 +1,6 @@
 mod layouts
 
-from "css" use { "tokens.css", "base.css", "controls.css", "connection.css" }
+from "css" use { "tokens.css", "base.css", "controls.css" }
 from "ui" use { SiteFooter }
 
 import (
@@ -41,7 +41,7 @@ export component Main(nav *router.Nav) {
                 <router.Outlet />
             </main>
             <SiteFooter peek={home || nav.IsExact("/docs") || nav.IsExact("/examples")} />
-            <div class="offline" role="status">
+            <div class="offline" style={theme.OfflineBanner} role="status">
                 <i class="ic ic-wifi-off" aria-hidden="true"></i>
                 <p><strong>Reconnecting to the server</strong>You can keep typing. Buttons work again once it is back.</p>
             </div>

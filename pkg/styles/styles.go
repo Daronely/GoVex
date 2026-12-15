@@ -59,51 +59,51 @@ type Style struct {
 	PaddingBottom string
 	PaddingLeft   string
 
-	Bg                  string
-	Color               string
-	Border              string
-	BorderTop           string
-	BorderRight         string
-	BorderBottom        string
-	BorderLeft          string
-	BorderColor         string
-	BorderCollapse      string
-	Radius              string
-	Shadow              string
-	BackdropFilter      string
-	Opacity             string
-	Content             string
-	Cursor              string
-	PointerEvents       string
-	Visibility          string
-	UserSelect          string
-	Outline             string
-	OutlineOffset       string
-	Resize              string
-	Appearance          string
-	AccentColor         string
-	ListStyle           string
-	Transform           string
-	Transition          string
-	Animation           string
+	Bg             string
+	Color          string
+	Border         string
+	BorderTop      string
+	BorderRight    string
+	BorderBottom   string
+	BorderLeft     string
+	BorderColor    string
+	BorderCollapse string
+	Radius         string
+	Shadow         string
+	BackdropFilter string
+	Opacity        string
+	Content        string
+	Cursor         string
+	PointerEvents  string
+	Visibility     string
+	UserSelect     string
+	Outline        string
+	OutlineOffset  string
+	Resize         string
+	Appearance     string
+	AccentColor    string
+	ListStyle      string
+	Transform      string
+	Transition     string
+	Animation      string
 
-	FontFamily         string
-	FontSize           string
-	FontWeight         string
-	FontStyle          string
-	FontVariantNumeric string
-	TextAlign          string
-	TextDecoration     string
+	FontFamily          string
+	FontSize            string
+	FontWeight          string
+	FontStyle           string
+	FontVariantNumeric  string
+	TextAlign           string
+	TextDecoration      string
 	TextUnderlineOffset string
-	TextTransform      string
-	WhiteSpace         string
-	TextOverflow       string
-	OverflowWrap       string
-	WordBreak          string
-	LineHeight         string
-	LetterSpacing      string
-	VerticalAlign      string
-	ClipPath           string
+	TextTransform       string
+	WhiteSpace          string
+	TextOverflow        string
+	OverflowWrap        string
+	WordBreak           string
+	LineHeight          string
+	LetterSpacing       string
+	VerticalAlign       string
+	ClipPath            string
 
 	ContainerType string
 	ContainerName string

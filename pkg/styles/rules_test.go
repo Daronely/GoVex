@@ -82,9 +82,9 @@ func TestExtendedStyleFieldsAndStates(t *testing.T) {
 
 func TestNestedRulesAndNewProperties(t *testing.T) {
 	s := Style{
-		MarginTop:  "-20px",
-		OverflowX:  "auto",
-		Md:         &Style{MarginTop: "-56px", Rules: map[string]*Style{" > div": {PaddingLeft: "0"}}},
+		MarginTop: "-20px",
+		OverflowX: "auto",
+		Md:        &Style{MarginTop: "-56px", Rules: map[string]*Style{" > div": {PaddingLeft: "0"}}},
 		Rules: map[string]*Style{
 			"::after": {Content: `""`, Height: "5px"},
 			" a": {

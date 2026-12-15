@@ -3,6 +3,7 @@ mod ui
 import (
     "fmt"
     "website/core/catalog"
+    "website/core/theme"
 )
 
 // SourceView shows the files of an example in a panel that scrolls.
@@ -12,9 +13,9 @@ export component SourceView(files []catalog.File) {
     derived current = min(open, len(files)-1)
 
     return (
-        <section class="source" aria-label="Source">
-            <div class="source-bar">
-                <div class="source-files">
+        <section class="source" style={theme.SourceBox} aria-label="Source">
+            <div style={theme.SourceBar}>
+                <div style={theme.SourceFiles}>
                     @go(for i, file := range files {
                             <button type="button" aria-pressed={i == current} onClick={() => open = i}>
                                 <i class="ic ic-file-code" aria-hidden="true"></i>{file.Name}
