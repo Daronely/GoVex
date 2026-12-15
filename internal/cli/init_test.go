@@ -28,6 +28,8 @@ func TestInitProjectAppTemplate(t *testing.T) {
 		"core/pages/Home.gox",
 		"core/pages/About.gox",
 		"core/pages/NotFound.gox",
+		"AGENTS.md",
+		"llms.txt",
 	}
 	if len(res.Files) != len(expectedFiles) {
 		t.Fatalf("expected %d files, got %d: %v", len(expectedFiles), len(res.Files), res.Files)
@@ -100,6 +102,8 @@ func TestInitProjectMinimalTemplate(t *testing.T) {
 		"_mod.gox",
 		"core/App.gox",
 		"core/styles/app.css",
+		"AGENTS.md",
+		"llms.txt",
 	}
 	if len(res.Files) != len(expectedFiles) {
 		t.Fatalf("expected %d files, got %d: %v", len(expectedFiles), len(res.Files), res.Files)
@@ -222,6 +226,8 @@ func TestInitProjectFlowTemplate(t *testing.T) {
 		"core/pages/Home.gox",
 		"core/pages/About.gox",
 		"core/pages/NotFound.gox",
+		"AGENTS.md",
+		"llms.txt",
 	}
 	if len(res.Files) != len(expectedFiles) {
 		t.Fatalf("expected %d files, got %d: %v", len(expectedFiles), len(res.Files), res.Files)
@@ -283,5 +289,25 @@ func TestInitProjectFlowTemplate(t *testing.T) {
 	}
 	if _, err := os.Stat(outBin); err != nil {
 		t.Fatalf("expected output binary at %s: %v", outBin, err)
+	}
+}
+
+func TestInitAIGuideFilesMatchRepo(t *testing.T) {
+	root := detectGoXRepoRoot()
+	for _, tc := range []struct {
+		repoRel  string
+		embedded string
+	}{
+		{"AGENTS.md", scaffoldAgentsMD},
+		{"llms.txt", scaffoldLLMsTxt},
+		{"website/public/llms.txt", scaffoldLLMsTxt},
+	} {
+		want, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(tc.repoRel)))
+		if err != nil {
+			t.Fatalf("read %s: %v", tc.repoRel, err)
+		}
+		if strings.ReplaceAll(string(want), "\r\n", "\n") != strings.ReplaceAll(tc.embedded, "\r\n", "\n") {
+			t.Errorf("%s is out of sync with embedded internal/cli/ai/ copy", tc.repoRel)
+		}
 	}
 }

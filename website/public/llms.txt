@@ -1,0 +1,362 @@
+# GoVex
+
+> GoVex is an experimental Go-first full-stack web UI framework. You write `.gox` files (Go + HTML-like JSX). The `vex` compiler turns them into plain Go, and `govex build` produces ONE binary. The Go server uses only the standard library (the repo's go.mod has no requires). There is no Node, no bundler and no hand-written JavaScript.
+
+Repo: https://github.com/newoxanamerym/GoVex  (module path: github.com/newoxanamerym/GoVex)
+Docs: docs/ in the repo (getting-started, syntax-and-imports, flow-state, routing, styling-and-responsive, testing-components, editors, deployment, benchmarks, architecture).
+Status: young (v0.2.x), the API still moves. When this file and the compiler disagree, trust `govex check` and the repo docs.
+
+## Mental model (read this first)
+
+- The UI is rendered ON THE SERVER. The first request returns server-rendered HTML. After that the browser opens a WebSocket (`/_gox/ws`); events (clicks, input, submit) go to the server, your Go handler runs, and the server sends back DOM patches. A small JS client (`/_gox/client.js`) applies them. You never write that JS.
+- Each browser tab is a session. `state` lives in that session on the server.
+- Every interaction is a server round trip, except `@js(...)` handlers and (opt-in) `govex build --client-js`.
+- Event handlers run one at a time per session, so they can change `state` directly. A goroutine you start yourself must use `ctx.Update(func(){...})` instead.
+
+## Project layout (what `govex init` creates)
+
+```
+my-app/
+  _mod.gox        path aliases (map { ... })
+  _app.gox        HTML shell, static dir and routes { ... }   (routed apps)
+  go.mod          your Go module (module name = import prefix for your own packages)
+  public/         static files, served at / and embedded in the binary
+  core/
+    layouts/Main.gox      persistent layout with <router.Outlet />
+    pages/Home.gox ...    routed pages
+    theme/styles.go       shared styles.Style values (plain Go)
+    store/*.go            plain Go: flows, data access, business logic
+```
+
+Minimum routed app = `go.mod` + `_mod.gox` (aliases for the folders you use) + `_app.gox` + one layout + one page. `public/` may be empty. `go.mod` needs only `module <name>` and `go 1.22`: do NOT add a `require` for GoVex, the toolchain supplies it (`import "github.com/newoxanamerym/GoVex/pkg/flow"` in your own Go files just works).
+Plain Go packages for stores/helpers can live anywhere in your module (conventionally `core/store`, `core/theme`).
+
+Templates: `govex init my-app` (routed, default), `--template minimal` (single `core/App.gox`), `--template flow` (routed + a `pkg/flow` store).
+Minimal apps have no `_app.gox`: the root component must be `export component App()` (no parameters) in `core/App.gox`.
+
+## CLI
+
+```
+govex init [dir] [--template app|minimal|flow] [--force]
+govex dev [dir] [--port 3000]       hot-reload dev server
+govex check [dir]                   compile-check .gox files and aliases (fast, no Go build)
+govex fmt [path] [--check]          format .gox files
+govex build [dir] [-o out] [--port 3000] [--client-js]   single production binary (PORT env var overrides at runtime)
+govex export [dir] [--out dist] [--base /sub] [--client-js]  static site export
+govex doctor [dir]                  diagnose the local setup
+```
+Always run `govex check` after editing; fix every error. Warnings (Wxxx) usually mean a real bug or an accessibility problem.
+
+## _mod.gox (aliases)
+
+```
+map {
+    root     -> "./core/App.gox"     // minimal apps only
+    layouts  -> "./core/layouts/"
+    pages    -> "./core/pages/"
+    ui       -> "./core/components/"
+    css      -> "./core/styles/"
+}
+```
+Aliases are lowercase, relative to the project, never absolute or `..`. Do not name an alias `styles`, `runtime`, `server` or a Go stdlib package.
+
+## A .gox file
+
+```go
+mod ui                                   // Go package name. For a directory alias it must match the alias name.
+
+from "ui" use { Header, Badge as Tag }   // import GoX components via an alias
+from "css" use "app.css"                 // import a stylesheet via an alias
+
+import (                                 // import ONLY Go packages here
+    "strings"
+    "govex/styles"                       // shorthand for the styles package
+    "govex/router"                       // shorthand for the router package
+    "myapp/core/store"                   // your own Go package: <go.mod module>/path
+)
+
+export component Card(title string, count int) {   // `export` = visible to other modules
+    state open = false                  // reactive state
+    derived label = strings.ToUpper(title)   // recomputed on EVERY render
+
+    toggle := func() { open = !open }   // ordinary Go; event handlers can assign state
+
+    return (
+        <section>
+            <h2>{label}: {count}</h2>
+            <button type="button" onClick={toggle}>Toggle</button>
+            @go(if open {
+                <p>Details are open.</p>
+            })
+        </section>
+    )
+}
+```
+
+Section order: `mod`, `from`/`import`, optional top-level Go (`type`, `const`, `var`, `func`), then components. Components in the SAME directory and `mod` can use each other without `from`.
+Top-level `func`/`type`/`var` declarations belong to the generated Go package of that `mod`: names must be unique across ALL files that share a `mod` (e.g. two page files with `mod pages` cannot both declare `func filter`). `govex check` does NOT catch a duplicate; `govex build` fails with a Go error. Put shared helpers in a plain Go package instead.
+
+Using a component: `<Card title="Hi" count={3} />`. Props are the Go parameters, by name (`attr="..."`/`attr={expr}`). A missing required prop is an error (E033).
+
+### Rules that cause most mistakes
+
+1. **No slots / children.** `<Card><p>x</p></Card>` is an error (E034). Pass content as a parameter (string, or a prop that selects what to render), or make a different component.
+2. **`:=` variables run once, at mount.** If a value depends on `state` (or a `flow`), declare it with `derived`, otherwise you get warning W033 and a stale value.
+3. **Never write to `state` from your own goroutine.** Use `ctx.Update(func() { ... })` (see Background work).
+4. **`import` is for Go packages only.** GoX components/CSS go through `from "alias" use ...`. Relative paths or aliases in `import` are errors (E002/E003).
+5. **Every `<button>` needs `type="button"|"submit"|"reset"` (W035); every `<img>` needs `alt` (W034); every `<input>/<select>/<textarea>` needs a label (a wrapping `<label>Name <input .../></label>`, a `<label for=id>`, `aria-label`, or `title`; W037).** Use `<button>` for clicks, not `<div onClick>` (W038).
+6. **`{expr}` is HTML-escaped.** To output markup you trust (e.g. Markdown you rendered), return `runtime.HTML` from `github.com/newoxanamerym/GoVex/pkg/runtime`. Never wrap user input in it.
+7. In a list, give repeated components a `key` when they hold their own state.
+8. The root component of a minimal app must be named `App` with zero parameters.
+
+## State, events, forms
+
+```go
+state count = 0                  // type inferred
+state name string = ""           // explicit type
+derived double = count * 2       // computed each render, may chain on state/derived above it
+
+onClick={handler}                // func() with no args
+onClick={() => remove(item.ID)}  // arrow shorthand with arguments
+onSubmit={save}                  // on <form>; the browser submit is prevented for you and bound fields are applied before your handler runs
+onInput={(v) => query = v}       // debounced ~150ms; v is the field value
+onChange={(v) => filter = v}     // <select>, checkbox etc.
+onKeyDown={(key string) => { if key == "Enter" { save() } }}   // event.key
+onFocus={f} / onBlur={f}         // zero-arg
+```
+
+Two-way binding on form fields:
+- `bind={x}`: buffered. The value is sent on click/submit (no traffic while typing). Use for normal forms.
+- `bind:live={x}` or `bind:live:300={x}`: debounced live sync (default 150 ms). Use for search boxes.
+- `string` state binds the value; `bool` binds a checkbox's `checked`; `int`, `int64`, `float64` are parsed (invalid input is ignored and the last valid value stays).
+- A binding only accepts values while its input is rendered.
+- Prefer `bind:live` for filter/search boxes (no submit button), `bind` for forms.
+- `<select bind={level}>`: mark the current option with `selected={level == "low"}` (a false boolean attribute is omitted).
+
+```html
+<input bind:live={search} placeholder="Search" aria-label="Search" />
+<input type="checkbox" bind:live={onlyOpen} aria-label="Only open" />
+```
+
+Boolean attributes (`disabled={busy}`, `checked={...}`, `selected={...}`) are omitted when false.
+
+## Embedding Go, JS and CSS in markup
+
+| Directive | Use |
+|---|---|
+| `@go(...)` | Go control flow inside markup: `@go(for _, t := range tasks { <li key={t.ID}>{t.Title}</li> })`, `@go(if x { ... } else { ... })`, `@go(switch ...)` |
+| `@js(...)` / `@js[T](...)` | Run browser JS. As a handler: `onClick={@js(document.body.classList.toggle("dark"))}` (no server round trip). As a value: `name := @js[string](window.prompt("Name?", $current))`. Only `$var`-prefixed variables are sent to the browser. |
+| `@style(...)` | Plain CSS inside a .gox file: `@style( .card { padding: 16px; } )` |
+
+## Styling (typed Go styles, `govex/styles`)
+
+```go
+import "govex/styles"
+
+var Card = styles.Style{
+    Padding: "16px", Radius: "12px", Bg: "#fff", Color: "#0f172a",
+    Border: "1px solid #e2e8f0",
+    Md:    &styles.Style{Padding: "24px"},                 // from 768px (Sm 640, Md 768, Lg 1024, Xl 1280)
+    Hover: &styles.Style{Shadow: "0 8px 24px rgba(0,0,0,.08)"},   // also Focus, Active
+    Dark:  &styles.Style{Bg: "#0f172a", Color: "#f8fafc"},         // applies under body.dark
+}
+// use it:  <div style={Card}>...</div>
+```
+- Fields are strings (`Display`, `Gap`, `Margin`, `Padding`, `FontSize`, `FontWeight`, `Width`, `Height`, `FlexDirection`, `AlignItems`, `JustifyContent`, `GridCols`, `Position`, `Top`, `ZIndex`, `Overflow`, `Cursor`, `Transition`, `Transform`, `Animation`, `Shadow`, `Radius`, `BackdropFilter`, `OutlineColor`, ...). `Extra map[string]string` is the escape hatch for any other CSS property.
+- All sizes/colors/gaps are strings (`"16px"`, `"#fff"`, `"1rem"`); helpers take strings too, except `styles.Px(n int)` / `Rem(float64)` / `Pct(float64)` which return strings. Example: `styles.Col("12px")`.
+- `Extra` example: `styles.Style{Extra: map[string]string{"max-width": "640px"}}`.
+- `style` and `activeStyle` props take a `styles.Style` value (import `govex/styles` in the file that names the type).
+- Compose with `base.Merge(styles.Style{...})`. Helpers: `styles.Col(gap)`, `styles.Row(gap)`, `styles.Stack(gap)`, `styles.AutoGrid("240px", gap)`, `styles.Px(16)`, `styles.Fluid(min, pref, max)`, `styles.Colors.Gray900`.
+- Keyframes: `styles.DefineKeyframes("name", map[string]styles.Style{"from": {...}, "to": {...}})`, attach via `Keyframes` + `Animation`, and add `ReducedMotion: styles.ReducedMotionNone()`.
+- Styles that read state must be built from `derived` values (W033).
+- Put shared styles in a plain Go package (`core/theme/styles.go`), not inline in components. `<style>`/classes/external CSS (`from "css" use "app.css"`) also work.
+- Dark mode is a `body.dark` class; toggle with `@js(document.body.classList.toggle("dark"))`.
+
+## Routing (`_app.gox`)
+
+```go
+mod __app__
+
+from "layouts" use { Main }
+from "pages"   use { Home, Projects, ProjectDetail, NotFound }
+
+app {
+    lang = "en"
+    title = "My App"
+    titleTemplate = "%s | My App"
+    src = "./core"
+    static = "./public"
+    transitions = "fade"            // none | fade | slide
+    head (
+        <link rel="icon" href="/favicon.svg" />
+        <meta name="description" content="..." />
+    )
+}
+
+routes {
+    layout Main                      // stays mounted; pages render inside <router.Outlet />
+    "/"            -> Home
+    "/projects" {
+        "/"        -> Projects
+        "/{id}"    -> ProjectDetail  // typed params: string, int, int64
+    }
+    "/docs/{path...}" -> Docs        // catch-all
+    "/old"         => "/"            // redirect (302 on first load)
+    _              -> NotFound       // 404 fallback
+}
+```
+
+Layout:
+```go
+mod layouts
+import "govex/router"
+export component Main() {
+    return (<div><nav>...</nav><main><router.Outlet /></main></div>)
+}
+```
+Page with route info (`nav *router.Nav` is injected, route params are the other parameters):
+```go
+mod pages
+import "govex/router"
+export component ProjectDetail(nav *router.Nav, id string) {
+    nav.SetTitle("Project " + id)       // also SetMeta, SetProperty("og:title",..), SetCanonical
+    return (<h1>Project {id}</h1>)
+}
+```
+- Links: `<router.Link to="/projects" activeStyle={...} exact>Projects</router.Link>` (SPA navigation, sets `aria-current`). Props: `to`, `class`, `activeClass`, `style`, `activeStyle`, `replace`, `target`, `exact`, `noFocus`.
+- Programmatic: `nav.Go("/x")`, `nav.Replace("/x")`, `nav.Path()`, `nav.Query("q")`, `nav.IsActive("/x")`.
+- A route param that is declared `int` and fails to parse falls through to the 404 route.
+- Sub-routers: a file with `mod __route__` and `export routes Admin { layout AdminShell; guard auth.RequireAdmin; "/" -> Dashboard }`; mount with `"/admin" -> Admin`. A guard is `func(ctx context.Context) (redirect string, ok bool)`.
+- Layouts take no required props. Layout `state` survives navigation.
+
+## Shared and global state: `flow` (package `pkg/flow`)
+
+Plain Go store, defined once, bound in components with `flow name = expr`:
+
+```go
+package store
+
+import "github.com/newoxanamerym/GoVex/pkg/flow"
+
+type Task struct { ID int; Title string; Done bool }
+type State struct { Tasks []Task; NextID int }
+type Actions struct {
+    Add    func(title string)
+    Toggle func(id int)
+}
+
+// Shared = one state for ALL sessions/tabs, re-rendered live. Use flow.DefineWithActions for per-session state.
+var Tasks = flow.DefineSharedWithActions("tasks", State{NextID: 1},
+    func(ctrl flow.Controller[State]) Actions {
+        return Actions{
+            Add: func(title string) {
+                ctrl.Mutate(func(s *State) {
+                    s.Tasks = append(s.Tasks, Task{ID: s.NextID, Title: title})
+                    s.NextID++
+                })
+            },
+            Toggle: func(id int) {
+                ctrl.Mutate(func(s *State) {
+                    for i := range s.Tasks {
+                        if s.Tasks[i].ID == id { s.Tasks[i].Done = !s.Tasks[i].Done }
+                    }
+                })
+            },
+        }
+    }).WithHistory(50)      // optional undo/redo
+```
+In a component:
+```go
+import "myapp/core/store"
+
+export component TaskList() {
+    flow tasks = store.Tasks
+    return (
+        <ul>
+            @go(for _, t := range tasks.Data.Tasks {
+                <li key={t.ID}>
+                    <button type="button" onClick={() => tasks.Actions.Toggle(t.ID)}>{t.Title}</button>
+                </li>
+            })
+        </ul>
+    )
+}
+```
+- `flow.Define(name, initial)` / `DefineWithActions` = per-session. `DefineShared` / `DefineSharedWithActions` = shared by everyone.
+- Handle namespaces: `x.Data` (read-only snapshot), `x.Ctrl` (`Get`, `Set`, `Mutate`, `Reset`, `Batch`, and with history `Undo`, `Redo`, `CanUndo`, `CanRedo`), `x.Actions` (yours).
+- `derived flow n = store.Count` binds a `flow.Derived(...)` value. Options: `.WithHistory(n)`, `.WithEqual(func(prev, next S) bool)`. `Subscribe(ctx, func(prev, next S))` reacts to changes.
+- Keep flow state made of concrete values and exported fields (it is deep-cloned).
+- Do not share mutable state outside a flow without a mutex: sessions run concurrently.
+
+## Background work
+
+```go
+load := func() {
+    rows, err := store.LoadRows(ctx.ReqCtx)      // slow work OUTSIDE the update
+    ctx.Update(func() { if err != nil { status = "failed" } else { count = len(rows) } })
+}
+go load()
+```
+`ctx` is the `*runtime.Context` available in components. Stop long loops when `ctx.ReqCtx.Done()` closes.
+
+## Custom HTTP and security
+
+- Standard `http.Handler` middleware wraps everything (`App.Use`, `App.Handle`) when you write your own `main.go`; without one, `govex build` generates the entrypoint.
+- WebSocket upgrades are same-origin by default; `App.AllowedOrigins` and `App.CheckOrigin` customise it. Messages are size-limited and rate-limited per connection.
+- Authentication: use ordinary Go middleware and route guards. Do not trust client-sent values: every handler argument comes from the browser.
+
+## Experimental (check the repo before relying on it)
+
+- `govex dev --client-js` / `govex build --client-js`: translates simple components to JS so clicks run in the browser (0.2 ms locally). The build prints which components stay on the server and why (pages/layouts, child components, maps, pointers, calls into your own packages, styles depending on state...).
+- `server func Name(a string, n int) (string, error) { ... }` at top level of a .gox file: an RPC entry point (`/_gox/rpc`, POST-only, same-origin, rate-limited) callable from client-translated components. Parameters/results must be JSON-safe; no methods, generics or variadics.
+
+## Testing
+
+`flow` and runtime provide `MountTestComponent` / `MountTestRouter` helpers (see docs/testing-components.md) to render a component in a Go test and fire events. Run `go test ./...`.
+
+## Common diagnostics
+
+E000 syntax error · E001 unknown alias/module · E002/E003 alias or CSS/relative path inside Go `import` · E030 `mod` name does not match the alias · E031 component not exported or not found · E033 missing required prop · E034 children inside a component · W033 use `derived` · W034 img alt · W035 button type · W036 link/handler mismatch · W037 input label · W038 clickable div.
+
+## Minimal complete app (single page)
+
+`_mod.gox`
+```
+map {
+    root -> "./core/App.gox"
+}
+```
+`go.mod`
+```
+module counter
+
+go 1.22
+```
+`core/App.gox`
+```go
+mod app
+
+import (
+    "fmt"
+    "govex/styles"
+)
+
+var Box = styles.Style{Display: "grid", Gap: "12px", Padding: "24px"}
+
+export component App() {
+    state count = 0
+    state step = 1
+    derived label = fmt.Sprintf("Count: %d", count)
+
+    return (
+        <main style={Box}>
+            <h1>{label}</h1>
+            <label>Step <input type="number" bind:live={step} /></label>
+            <button type="button" onClick={() => count += step}>Add</button>
+            <button type="button" onClick={() => count = 0}>Reset</button>
+        </main>
+    )
+}
+```
+
+Run: `govex init my-app --template minimal && cd my-app && govex dev`, then open http://localhost:3000. Ship: `govex build -o app && ./app` (PORT env var selects the port).

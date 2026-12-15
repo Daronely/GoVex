@@ -63,6 +63,7 @@ func InitProject(opts InitOptions) (*InitResult, error) {
 	default:
 		return nil, fmt.Errorf("unknown template %q (valid: \"app\", \"minimal\", \"flow\")", opts.Template)
 	}
+	files = appendAIGuideFiles(files)
 
 	if !opts.Force {
 		if conflicts := findScaffoldConflicts(absDir, files); len(conflicts) > 0 {
