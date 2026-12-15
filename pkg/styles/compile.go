@@ -3,7 +3,6 @@ package styles
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -180,7 +179,14 @@ func (s Style) CompileClass() (string, string) {
 		writeRule(mediaPrefix+selPrefix, suffix, sub, mediaEnd)
 		emitStyle(mediaPrefix, selPrefix, suffix+":hover", sub.Hover, mediaEnd, depth+1)
 		emitStyle(mediaPrefix, selPrefix, suffix+":focus", sub.Focus, mediaEnd, depth+1)
-		emitStyle(mediaPrefix, selPrefix, suffix+":focus-visible", sub.FocusVisible, mediaEnd, depth+1)
+		emitStyle(
+			mediaPrefix,
+			selPrefix,
+			suffix+":focus-visible",
+			sub.FocusVisible,
+			mediaEnd,
+			depth+1,
+		)
 		emitStyle(mediaPrefix, selPrefix, suffix+":active", sub.Active, mediaEnd, depth+1)
 		emitStyle(mediaPrefix, selPrefix, suffix+":disabled", sub.Disabled, mediaEnd, depth+1)
 		if selPrefix == "" {
@@ -192,7 +198,7 @@ func (s Style) CompileClass() (string, string) {
 			for k := range sub.Rules {
 				keys = append(keys, k)
 			}
-			slices.Sort(keys)
+			sort.Strings(keys)
 			for _, k := range keys {
 				child := sub.Rules[k]
 				if child == nil || !isSafeSelectorSuffix(k) {
@@ -223,7 +229,7 @@ func (s Style) CompileClass() (string, string) {
 		for k := range s.Rules {
 			keys = append(keys, k)
 		}
-		slices.Sort(keys)
+		sort.Strings(keys)
 		for _, k := range keys {
 			sub := s.Rules[k]
 			if sub == nil || !isSafeSelectorSuffix(k) {
@@ -244,7 +250,7 @@ func (s Style) CompileClass() (string, string) {
 		for k := range s.Container {
 			keys = append(keys, k)
 		}
-		slices.Sort(keys)
+		sort.Strings(keys)
 		for _, k := range keys {
 			sub := s.Container[k]
 			if sub == nil {

@@ -23,7 +23,8 @@ func TestStyleCSSAndMerge(t *testing.T) {
 	}
 
 	danger := base.Merge(Style{Bg: Colors.Red600, Color: Colors.White})
-	if !strings.Contains(danger.CSS(), "background:#dc2626;") || !strings.Contains(danger.CSS(), "padding:16px;") {
+	if !strings.Contains(danger.CSS(), "background:#dc2626;") ||
+		!strings.Contains(danger.CSS(), "padding:16px;") {
 		t.Errorf("Merge() = %q, unexpected output", danger.CSS())
 	}
 }
@@ -82,7 +83,8 @@ func TestResponsiveStyleCompileClass(t *testing.T) {
 		Md: &Style{Padding: Px(32)},
 	})
 	_, mergedCSS := merged.CompileClass()
-	if !strings.Contains(mergedCSS, "padding:32px;") || !strings.Contains(mergedCSS, "grid-template-columns:repeat(2, 1fr);") {
+	if !strings.Contains(mergedCSS, "padding:32px;") ||
+		!strings.Contains(mergedCSS, "grid-template-columns:repeat(2, 1fr);") {
 		t.Errorf("Merge() did not preserve/override Md sub-style:\n%s", mergedCSS)
 	}
 
@@ -94,11 +96,13 @@ func TestResponsiveStyleCompileClass(t *testing.T) {
 		t.Errorf("AutoGrid().CSS() = %q", ag.CSS())
 	}
 	stk := Stack(Px(16))
-	if _, sc := stk.CompileClass(); !strings.Contains(sc, "@media (min-width: 768px)") || !strings.Contains(sc, "flex-direction:row;") {
+	if _, sc := stk.CompileClass(); !strings.Contains(sc, "@media (min-width: 768px)") ||
+		!strings.Contains(sc, "flex-direction:row;") {
 		t.Errorf("Stack().CompileClass() = %q", sc)
 	}
 	cb := ContainerBox("card")
-	if !strings.Contains(cb.CSS(), "container-type:inline-size;") || !strings.Contains(cb.CSS(), "container-name:card;") {
+	if !strings.Contains(cb.CSS(), "container-type:inline-size;") ||
+		!strings.Contains(cb.CSS(), "container-name:card;") {
 		t.Errorf("ContainerBox().CSS() = %q", cb.CSS())
 	}
 }
@@ -198,7 +202,8 @@ func TestStyleCSSSanitization(t *testing.T) {
 	}
 
 	inline := malicious.CSS()
-	if strings.Contains(inline, "</style") || strings.Contains(inline, "position: fixed") || strings.Contains(inline, "color:red;x") {
+	if strings.Contains(inline, "</style") || strings.Contains(inline, "position: fixed") ||
+		strings.Contains(inline, "color:red;x") {
 		t.Fatalf("malicious inline CSS leaked through: %s", inline)
 	}
 	if !strings.Contains(inline, "--ok:url(data:image/png;base64,AAA);") {
@@ -214,7 +219,8 @@ func TestStyleCSSSanitization(t *testing.T) {
 	}
 
 	_, kfRules := malicious.CompileAtRules()
-	if len(kfRules) != 1 || !strings.Contains(kfRules[0], "@keyframes good-name{100%{opacity:1;}}") {
+	if len(kfRules) != 1 ||
+		!strings.Contains(kfRules[0], "@keyframes good-name{100%{opacity:1;}}") {
 		t.Fatalf("unexpected compiled keyframes: %v", kfRules)
 	}
 }

@@ -264,23 +264,41 @@ func (s *Style) appendCSS(dst []byte) []byte {
 	writeProp("container-type", s.ContainerType)
 	writeProp("container-name", s.ContainerName)
 
-	if n := len(s.Extra); n == 1 {
+	if len(s.Extra) > 0 {
+		dst = s.appendExtraCSS(dst)
+	}
+	return dst
+}
+
+func appendCSSProp(dst []byte, k, v string) []byte {
+	if v == "" || !isSafeCSSPropName(k) || !isSafeCSSValue(v) {
+		return dst
+	}
+	dst = append(dst, k...)
+	dst = append(dst, ':')
+	dst = append(dst, v...)
+	dst = append(dst, ';')
+	return dst
+}
+
+func (s *Style) appendExtraCSS(dst []byte) []byte {
+	if len(s.Extra) == 1 {
 		for k, v := range s.Extra {
-			writeProp(k, v)
+			dst = appendCSSProp(dst, k, v)
 		}
-	} else if n > 1 {
-		var keyScratch [8]string
-		keys := keyScratch[:0]
-		if n > len(keyScratch) {
-			keys = make([]string, 0, n)
-		}
-		for k := range s.Extra {
-			keys = append(keys, k)
-		}
-		slices.Sort(keys)
-		for _, k := range keys {
-			writeProp(k, s.Extra[k])
-		}
+		return dst
+	}
+	var keyScratch [8]string
+	keys := keyScratch[:0]
+	if len(s.Extra) > len(keyScratch) {
+		keys = make([]string, 0, len(s.Extra))
+	}
+	for k := range s.Extra {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		dst = appendCSSProp(dst, k, s.Extra[k])
 	}
 	return dst
 }
