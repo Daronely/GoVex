@@ -9,6 +9,8 @@ import (
 from "ui" use { ExampleCard }
 from "demos" use { SplitBill, PixelWall }
 
+
+
 type chore struct{ Icon, Name, Today, Vex string }
 
 var chores = []chore{
@@ -26,6 +28,21 @@ var commands = []command{
     {"binary", "govex build my-app", "Writes one binary with your assets inside"},
 }
 
+type contributor struct{ Handle, AvatarID string }
+
+var homeContributors = []contributor{
+    {"newoxanamerym", "354935835"},
+    {"zetad2", "215037323"},
+    {"Daronely", "251741184"},
+    {"iDevo-ll", "189471927"},
+    {"loanhakim", "250822293"},
+    {"ktwu1997", "136313490"},
+    {"flaviomartil", "60192455"},
+    {"friedman-max", "54125338"},
+    {"mrigankad", "240449485"},
+    {"jay23606", "4602056"},
+}
+
 export component Home(nav *router.Nav) {
 	nav.SetMeta("description", "Write web apps in Go. GoVex compiles .gox components into one binary, keeps state on the server and updates the page over a WebSocket.")
 	nav.SetProperty("og:title", "GoVex, web apps written in Go")
@@ -35,21 +52,21 @@ export component Home(nav *router.Nav) {
 	nav.SetCanonical("https://govex-website.onrender.com/")
     return (
         <div>
-            <section style={theme.Hero}>
+            <section class="hero-band" style={theme.Hero}>
                 <div style={theme.HeroRow}>
                     <div style={theme.HeroText}>
-                        <h1 style={theme.HeroTitle}>Write the whole web app in Go</h1>
+                        <h1 style={theme.HeroTitle}>Write the whole web <span class="hero-accent">app in Go</span></h1>
                         <p style={theme.HeroLead}>GoVex compiles .gox components into one Go binary. State lives on the server and the page updates over a WebSocket. There is no Node.js to install.</p>
                         <div class="actions">
-                            <router.Link to="/docs/getting-started" class="btn ink">Get started<i class="ic ic-arrow-right" aria-hidden="true"></i></router.Link>
-                            <router.Link to="/examples" class="btn ink-line">See it running</router.Link>
+                            <router.Link to="/docs/getting-started" class="btn">Get started<i class="ic ic-arrow-right" aria-hidden="true"></i></router.Link>
+                            <router.Link to="/examples" class="btn quiet hero-quiet">See it running</router.Link>
                         </div>
                     </div>
                     <img src="/art/mascot.svg" alt="The GoVex gopher riding a letter G" width="590" height="462" style={theme.Mascot} />
                 </div>
             </section>
 
-            <section style={theme.DemoBand} aria-label="Live demo">
+            <section class="demo-band" style={theme.DemoBand} aria-label="Live demo">
                 <div style={theme.Wrap}>
                     <div class="panel">
                         <div style={theme.DemoCols}>
@@ -62,6 +79,30 @@ export component Home(nav *router.Nav) {
                         <wire-log rows="2"></wire-log>
                     </div>
                     <p class="static-note">This is the static copy of the site, so the examples do not answer. <a href="https://github.com/newoxanamerym/GoVex/tree/master/website">Run it from a clone</a> to use them.</p>
+                </div>
+            </section>
+
+            <section style={theme.Wrap} aria-label="Community">
+                <div style={theme.CommunityBand}>
+                    <div style={theme.ContribCard}>
+                        <div>
+                            <h2 style={theme.ContribTitle}>Built with our contributors</h2>
+                            <p style={theme.ContribSubtitle}>Open source and growing together.</p>
+                        </div>
+                        <div style={theme.ContribList}>
+                            @go(for _, c := range homeContributors {
+                                    <a style={theme.ContribAvatar} href={"https://github.com/" + c.Handle} title={"@" + c.Handle} aria-label={"@" + c.Handle}>
+                                        <img style={theme.ContribAvatarImg} src={"https://avatars.githubusercontent.com/u/" + c.AvatarID + "?v=4&s=96"} alt={"@" + c.Handle} width="42" height="42" loading="lazy" />
+                                    </a>
+                            })
+                            <a style={theme.ContribMore} href="https://github.com/newoxanamerym/GoVex/blob/master/CONTRIBUTORS.md" title="All contributors" aria-label="All contributors">+</a>
+                        </div>
+                    </div>
+                    <div style={theme.ContribCTA}>
+                        <h2 style={theme.ContribCTATitle}>Want to see your avatar here?</h2>
+                        <p style={theme.ContribCTAText}>Pick an open issue and ship your first PR to GoVex.</p>
+                        <a class="btn" style={theme.ContribCTABtn} href="https://github.com/newoxanamerym/GoVex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Start contributing<i class="ic ic-arrow-right" aria-hidden="true"></i></a>
+                    </div>
                 </div>
             </section>
 

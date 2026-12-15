@@ -18,6 +18,8 @@ func (s Style) Merge(override Style) Style {
 		Flex:           pick(s.Flex, override.Flex),
 		FlexGrow:       pick(s.FlexGrow, override.FlexGrow),
 		FlexShrink:     pick(s.FlexShrink, override.FlexShrink),
+		AlignSelf:      pick(s.AlignSelf, override.AlignSelf),
+		JustifySelf:    pick(s.JustifySelf, override.JustifySelf),
 		GridCols:       pick(s.GridCols, override.GridCols),
 
 		GridTemplateColumns: pick(s.GridTemplateColumns, override.GridTemplateColumns),
@@ -40,6 +42,8 @@ func (s Style) Merge(override Style) Style {
 		ZIndex:              pick(s.ZIndex, override.ZIndex),
 		Overflow:            pick(s.Overflow, override.Overflow),
 		BoxSizing:           pick(s.BoxSizing, override.BoxSizing),
+		ObjectFit:           pick(s.ObjectFit, override.ObjectFit),
+		AspectRatio:         pick(s.AspectRatio, override.AspectRatio),
 		Margin:              pick(s.Margin, override.Margin),
 		Padding:             pick(s.Padding, override.Padding),
 		Bg:                  pick(s.Bg, override.Bg),
@@ -51,6 +55,10 @@ func (s Style) Merge(override Style) Style {
 		Opacity:             pick(s.Opacity, override.Opacity),
 		Cursor:              pick(s.Cursor, override.Cursor),
 		UserSelect:          pick(s.UserSelect, override.UserSelect),
+		Outline:             pick(s.Outline, override.Outline),
+		Resize:              pick(s.Resize, override.Resize),
+		Appearance:          pick(s.Appearance, override.Appearance),
+		AccentColor:         pick(s.AccentColor, override.AccentColor),
 		Transform:           pick(s.Transform, override.Transform),
 		Transition:          pick(s.Transition, override.Transition),
 		Animation:           pick(s.Animation, override.Animation),
@@ -58,6 +66,10 @@ func (s Style) Merge(override Style) Style {
 		FontSize:            pick(s.FontSize, override.FontSize),
 		FontWeight:          pick(s.FontWeight, override.FontWeight),
 		TextAlign:           pick(s.TextAlign, override.TextAlign),
+		TextDecoration:      pick(s.TextDecoration, override.TextDecoration),
+		WhiteSpace:          pick(s.WhiteSpace, override.WhiteSpace),
+		TextOverflow:        pick(s.TextOverflow, override.TextOverflow),
+		OverflowWrap:        pick(s.OverflowWrap, override.OverflowWrap),
 		LineHeight:          pick(s.LineHeight, override.LineHeight),
 		LetterSpacing:       pick(s.LetterSpacing, override.LetterSpacing),
 		ContainerType:       pick(s.ContainerType, override.ContainerType),
@@ -68,7 +80,9 @@ func (s Style) Merge(override Style) Style {
 		Xl:                  mergeStylePtr(s.Xl, override.Xl),
 		Hover:               mergeStylePtr(s.Hover, override.Hover),
 		Focus:               mergeStylePtr(s.Focus, override.Focus),
+		FocusVisible:        mergeStylePtr(s.FocusVisible, override.FocusVisible),
 		Active:              mergeStylePtr(s.Active, override.Active),
+		Disabled:            mergeStylePtr(s.Disabled, override.Disabled),
 		Dark:                mergeStylePtr(s.Dark, override.Dark),
 		ReducedMotion:       mergeStylePtr(s.ReducedMotion, override.ReducedMotion),
 	}
@@ -82,6 +96,15 @@ func (s Style) Merge(override Style) Style {
 	}
 	if len(s.Keyframes) > 0 || len(override.Keyframes) > 0 {
 		out.Keyframes = mergeKeyframes(s.Keyframes, override.Keyframes)
+	}
+	if len(s.Rules) > 0 || len(override.Rules) > 0 {
+		out.Rules = make(map[string]*Style, len(s.Rules)+len(override.Rules))
+		for k, v := range s.Rules {
+			out.Rules[k] = mergeStylePtr(v, nil)
+		}
+		for k, v := range override.Rules {
+			out.Rules[k] = mergeStylePtr(out.Rules[k], v)
+		}
 	}
 	if len(s.Container) > 0 || len(override.Container) > 0 {
 		out.Container = make(map[string]*Style, len(s.Container)+len(override.Container))

@@ -50,18 +50,18 @@ export component Compare(nav *router.Nav) {
                         <move-timer recorded="159 ms" note="each move, median of the recording"></move-timer>
                     </section>
                 </div>
-                <div class="compare-run">
+                <div style={theme.CompareRun}>
                     <p class="static-only">This site has no server, so the right copy is a recording. Run both live on your machine:</p>
                     <p class="live-only">Both copies are live. To try this on your own machine:</p>
                     <pre><code>cd website &amp;&amp; govex build --client-js -o site &amp;&amp; ./site</code></pre>
                 </div>
 
-                <div class="compare-head">
+                <div style={theme.CompareHead}>
                     <div>
                         <h2 style={theme.SmallTitle}>Next to other ways of building it</h2>
                         <p>One page with a 1,000 row table and a counter, built the same way in each. Medians of five runs, with the browser, the servers and the load generator on one laptop, so compare the columns rather than the absolute numbers. Next.js renders the page on every request and the click is a server action.</p>
                     </div>
-                    <p class="compare-when">Measured Dec 15, 2026<br />GoVex 9c0f2c0</p>
+                    <p style={theme.CompareWhen}>Measured Dec 15, 2026<br />GoVex 9c0f2c0</p>
                 </div>
                 <div class="compare-table" role="region" aria-label="Comparison" tabindex="0">
                     <table>
@@ -99,7 +99,7 @@ export component Compare(nav *router.Nav) {
                         </tbody>
                     </table>
                 </div>
-                <div class="compare-notes">
+                <div style={theme.CompareNotes}>
                     <div>
                         <h3>What GoVex gives up</h3>
                         <p>No npm. You get Go packages and what GoVex ships, not the React ecosystem. Components that run in the browser are limited to what the translator can turn into JavaScript.</p>

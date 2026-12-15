@@ -174,8 +174,26 @@ func (s Style) CompileClass() (string, string) {
 	writeRule("", "", &s, "}\n")
 	writeRule("", ":hover", s.Hover, "}\n")
 	writeRule("", ":focus", s.Focus, "}\n")
+	writeRule("", ":focus-visible", s.FocusVisible, "}\n")
 	writeRule("", ":active", s.Active, "}\n")
+	writeRule("", ":disabled", s.Disabled, "}\n")
 	writeRule("body.dark ", "", s.Dark, "}\n")
+
+	if len(s.Rules) > 0 {
+		var keyScratch [8]string
+		keys := keyScratch[:0]
+		for k := range s.Rules {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			sub := s.Rules[k]
+			if sub == nil || !isSafeSelectorSuffix(k) {
+				continue
+			}
+			writeRule("", k, sub, "}\n")
+		}
+	}
 
 	writeRule("@media (min-width: 640px){", "", s.Sm, "}}\n")
 	writeRule("@media (min-width: 768px){", "", s.Md, "}}\n")
@@ -378,6 +396,19 @@ func isSafeContainerQuery[T string | []byte](q T) bool {
 	for i := 0; i < len(q); i++ {
 		switch q[i] {
 		case 0, '\r', '\n', '{', '}', ';', '<', '>':
+			return false
+		}
+	}
+	return true
+}
+
+func isSafeSelectorSuffix(sel string) bool {
+	if sel == "" || strings.Contains(strings.ToLower(sel), "</style") {
+		return false
+	}
+	for i := 0; i < len(sel); i++ {
+		switch sel[i] {
+		case 0, '\r', '\n', '{', '}', ';', '<':
 			return false
 		}
 	}
