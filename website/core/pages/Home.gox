@@ -1,6 +1,5 @@
 mod pages
 
-from "css" use "demos.css"
 from "ui" use { ExampleCard }
 from "demos" use { SplitBill, PixelWall }
 

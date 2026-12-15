@@ -1,6 +1,5 @@
 mod pages
 
-from "css" use "demos.css"
 from "ui" use { SourceView }
 from "demos" use { Stage }
 

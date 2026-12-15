@@ -1,6 +1,6 @@
 mod layouts
 
-from "css" use { "tokens.css", "base.css", "controls.css" }
+from "css" use { "tokens.css", "base.css" }
 from "ui" use { SiteFooter }
 
 import (
@@ -12,7 +12,7 @@ export component Main(nav *router.Nav) {
 	home := nav.IsExact("/")
 
     return (
-        <div style={theme.Shell}>
+        <div style={theme.Shell.Merge(theme.Controls)}>
             <a class="skip" href="#content">Skip to content</a>
             <header class="site-header" style={theme.SiteHeader} data-home={home}>
                 <div style={theme.HeaderBar}>

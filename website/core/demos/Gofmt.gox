@@ -38,7 +38,7 @@ export component Gofmt() {
 	}
 
     return (
-        <div class="stack">
+        <div style={theme.DemoStack}>
             <label class="field">
                 <span>Go source</span>
                 <textarea
@@ -49,7 +49,7 @@ export component Gofmt() {
                     bind={source}
                 ></textarea>
             </label>
-            <div class="toolbar">
+            <div style={theme.DemoToolbar}>
                 <button type="button" style={theme.Btn} onClick={run}>Format</button>
                 <button type="button" style={theme.BtnQuiet} onClick={reset}>
                     <i class="ic ic-rotate-ccw" aria-hidden="true"></i>Start over

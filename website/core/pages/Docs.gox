@@ -1,7 +1,5 @@
 mod pages
 
-from "css" use { "guides.css", "tables.css" }
-
 import (
     "govex/router"
     "website/core/guides"
@@ -30,8 +28,8 @@ export component Docs(nav *router.Nav, slug string) {
                     <NotFound nav={nav} />
             } else {
                     <div style={theme.GuideGrid}>
-                        <aside class="guide-nav">
-                            <details class="guide-picker" key={guide.Slug}>
+                        <aside style={theme.GuideNav}>
+                            <details style={theme.GuidePicker} key={guide.Slug}>
                                 <summary><i class={"px s24 px-" + guide.Icon} aria-hidden="true"></i>{guide.Title}<i class="ic ic-chevron-down" aria-hidden="true"></i></summary>
                                 <nav aria-label="Guides">
                                     @go(for _, g := range guides.All() {
@@ -39,7 +37,7 @@ export component Docs(nav *router.Nav, slug string) {
                                 })
                                 </nav>
                             </details>
-                            <div class="guide-side">
+                            <div style={theme.GuideSide}>
                                 <label class="search">
                                     <i class="ic ic-search" aria-hidden="true"></i>
                                     <input type="search" placeholder="Filter the guides" aria-label="Filter the guides" bind:live:80={query} />
@@ -61,17 +59,17 @@ export component Docs(nav *router.Nav, slug string) {
                                 <p style={theme.Lead}>{guide.Summary}</p>
                                 <a class="more" href={"https://github.com/newoxanamerym/GoVex/edit/master/docs/" + guide.Slug + ".md"}><i class="ic ic-pencil" aria-hidden="true"></i>Edit this guide on GitHub</a>
                             </header>
-                            <div class="prose">{guide.Doc.Body}</div>
+                            <div class="prose" style={theme.Prose.Merge(theme.ProseTables)}>{guide.Doc.Body}</div>
                             <nav style={theme.Steps} aria-label="More guides">
                                 @go(if prev.Slug != "" {
-                                        <router.Link to={"/docs/" + prev.Slug} class="step"><i class="ic ic-arrow-left" aria-hidden="true"></i><span><small>Previous</small>{prev.Title}</span></router.Link>
+                                        <router.Link to={"/docs/" + prev.Slug} style={theme.Step}><i class="ic ic-arrow-left" aria-hidden="true"></i><span><small>Previous</small>{prev.Title}</span></router.Link>
                             })
                                 @go(if next.Slug != "" {
-                                        <router.Link to={"/docs/" + next.Slug} class="step next"><span><small>Next</small>{next.Title}</span><i class="ic ic-arrow-right" aria-hidden="true"></i></router.Link>
+                                        <router.Link to={"/docs/" + next.Slug} style={theme.StepNext}><span><small>Next</small>{next.Title}</span><i class="ic ic-arrow-right" aria-hidden="true"></i></router.Link>
                             })
                             </nav>
                         </article>
-                        <nav class="outline" aria-label="On this page">
+                        <nav class="outline" style={theme.GuideOutline} aria-label="On this page">
                             <p>On this page</p>
                             @go(for _, h := range guide.Outline() {
                                     <a href={"#" + h.ID} data-level={h.Level}>{h.Text}</a>

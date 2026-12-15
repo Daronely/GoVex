@@ -16,19 +16,19 @@ export component Fractal() {
 	}
 
     return (
-        <div class="stack">
-            <div class="fractal">
+        <div style={theme.DemoStack}>
+            <div style={theme.DemoFractal}>
                 <img src={picture.Src} width="512" height="320" alt={"The Mandelbrot set, " + view.Closer() + " closer"} />
-                <div class="fractal-areas">
+                <div style={theme.DemoFractalAreas}>
                     @go(for area := range play.ZoomCols * play.ZoomRows {
                             <button type="button" aria-label={fmt.Sprintf("Zoom into row %d, column %d", area/play.ZoomCols+1, area%play.ZoomCols+1)} onClick={() => look(view.Into(area))}></button>
                     })
                 </div>
             </div>
-            <div class="fractal-bar">
+            <div style={theme.DemoFractalBar}>
                 <p class="hint" role="status"><b>{view.Closer()}</b> Drawn in {picture.Took.Milliseconds()} ms by {picture.Workers} goroutines</p>
-                <div class="toolbar">
-                    <button type="button" style={theme.BtnQuiet} disabled={view.Depth == 0} onClick={() => look(play.WholeSet)}>
+                <div style={theme.DemoToolbar}>
+                    <button type="button" style={theme.DemoBtnQuiet} disabled={view.Depth == 0} onClick={() => look(play.WholeSet)}>
                         <i class="ic ic-rotate-ccw" aria-hidden="true"></i>Start again
                     </button>
                 </div>

@@ -3,6 +3,7 @@ mod demos
 import (
     "fmt"
     "website/core/play"
+    "website/core/theme"
 )
 
 export component TinySheet() {
@@ -18,12 +19,12 @@ export component TinySheet() {
 	}
 
     return (
-        <div class="stack">
-            <label class="formula">
+        <div style={theme.DemoStack}>
+            <label style={theme.DemoFormula}>
                 <b>{at}</b>
                 <input type="text" class="mono" maxlength="120" autocomplete="off" aria-label={"Contents of " + at} bind:live:30={formula} />
             </label>
-            <div class="sheet" role="group" aria-label="Sheet">
+            <div style={theme.DemoSheet} role="group" aria-label="Sheet">
                 @go(for _, row := range play.Numbers {
                     for _, column := range play.Letters {
                         cell := column + row

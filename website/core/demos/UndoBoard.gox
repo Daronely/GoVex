@@ -9,11 +9,11 @@ export component UndoBoard() {
     flow board = play.Board
 
     return (
-        <div class="stack">
-            <div class="toolbar">
+        <div style={theme.DemoStack}>
+            <div style={theme.DemoToolbar}>
                 <button
                     type="button"
-                    style={theme.BtnQuiet}
+                    style={theme.DemoBtnQuiet}
                     disabled={!board.Ctrl.CanUndo()}
                     onClick={() => board.Ctrl.Undo()}
                 >
@@ -21,14 +21,14 @@ export component UndoBoard() {
                 </button>
                 <button
                     type="button"
-                    style={theme.BtnQuiet}
+                    style={theme.DemoBtnQuiet}
                     disabled={!board.Ctrl.CanRedo()}
                     onClick={() => board.Ctrl.Redo()}
                 >
                     <i class="ic ic-redo-2" aria-hidden="true"></i>Redo
                 </button>
             </div>
-            <div class="board">
+            <div style={theme.DemoBoard}>
                 @go(for c := range play.Columns {
                         <section aria-label={play.Columns[c]}>
                             <h3>{play.Columns[c]}<span>{len(board.Data.In(c))}</span></h3>

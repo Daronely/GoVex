@@ -31,8 +31,8 @@ export component ReadingList() {
 	}
 
     return (
-        <div class="stack">
-            <div class="field-row">
+        <div style={theme.DemoStack}>
+            <div style={theme.DemoFieldRow}>
                 <label class="field">
                     <span>Book title</span>
                     <input
@@ -52,17 +52,17 @@ export component ReadingList() {
             </div>
             <p class="hint">Enter adds the title. Escape clears the field.</p>
             @go(if len(books) == 0 {
-                    <div class="empty">
+                    <div style={theme.DemoEmpty}>
                         <strong>Nothing on the list</strong>
                         <span>Type a title and press Enter.</span>
                     </div>
             })
-            <ul class="rows">
+            <ul style={theme.DemoRows}>
                 @go(for i := range books {
                         <li key={books[i].ID}>
                             <button
                                 type="button"
-                                class="tick"
+                                style={theme.DemoTick}
                                 aria-pressed={books[i].Read}
                                 aria-label={"Mark " + books[i].Title + " as read"}
                                 onClick={() => books[i].Read = !books[i].Read}

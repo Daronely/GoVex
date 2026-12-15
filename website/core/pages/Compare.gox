@@ -1,6 +1,5 @@
 mod pages
 
-from "css" use "demos.css"
 from "demos" use { SplitBill }
 
 import (

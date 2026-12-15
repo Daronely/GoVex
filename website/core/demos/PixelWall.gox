@@ -3,6 +3,7 @@ mod demos
 import (
     "fmt"
     "website/core/play"
+    "website/core/theme"
 )
 
 export component PixelWall() {
@@ -32,13 +33,14 @@ export component PixelWall() {
 	}
 
     return (
-        <div class="wall">
-            <div class="wall-tools">
-                <div class="swatches" role="group" aria-label="Colour">
+        <div class="wall" style={theme.DemoWall}>
+            <div style={theme.DemoWallTools}>
+                <div style={theme.DemoSwatches} role="group" aria-label="Colour">
                     @go(for i, name := range play.Inks {
                             <button
                                 type="button"
-                                class={fmt.Sprintf("swatch ink-%d", i)}
+                                class={fmt.Sprintf("ink-%d", i)}
+                                style={theme.DemoSwatch}
                                 aria-pressed={ink == i}
                                 aria-label={name}
                                 onClick={() => ink = i}
@@ -50,7 +52,7 @@ export component PixelWall() {
                 </button>
             </div>
             <div
-                class="wall-grid"
+                style={theme.DemoWallGrid}
                 role="application"
                 tabindex="0"
                 data-arrow-keys="1"
