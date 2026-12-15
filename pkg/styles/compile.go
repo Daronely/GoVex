@@ -137,8 +137,8 @@ func (s Style) CompileClass() (string, string) {
 	const ph = "%CLS%"
 	// Typical rule sets fit in these stack buffers, so the hot path only allocates
 	// the returned class name and stylesheet.
-	var rulesScratch [2048]byte
-	var offsetScratch [32]int
+	var rulesScratch [512]byte
+	var offsetScratch [16]int
 	rules := rulesScratch[:0]
 	classOffsets := offsetScratch[:0]
 
@@ -187,7 +187,7 @@ func (s Style) CompileClass() (string, string) {
 			emitStyle(mediaPrefix, "body.dark ", suffix, sub.Dark, mediaEnd, depth+1)
 		}
 		if len(sub.Rules) > 0 {
-			var keyScratch [16]string
+			var keyScratch [8]string
 			keys := keyScratch[:0]
 			for k := range sub.Rules {
 				keys = append(keys, k)
@@ -218,7 +218,7 @@ func (s Style) CompileClass() (string, string) {
 	emitStyle("", "body.dark ", "", s.Dark, "}\n", 1)
 
 	if len(s.Rules) > 0 {
-		var keyScratch [16]string
+		var keyScratch [8]string
 		keys := keyScratch[:0]
 		for k := range s.Rules {
 			keys = append(keys, k)
@@ -239,7 +239,7 @@ func (s Style) CompileClass() (string, string) {
 	emitStyle("@media (min-width: 1280px){", "", "", s.Xl, "}}\n", 1)
 
 	if len(s.Container) > 0 {
-		var keyScratch [16]string
+		var keyScratch [8]string
 		keys := keyScratch[:0]
 		for k := range s.Container {
 			keys = append(keys, k)
