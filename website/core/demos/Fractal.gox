@@ -3,6 +3,7 @@ mod demos
 import (
     "fmt"
     "website/core/play"
+    "website/core/theme"
 )
 
 export component Fractal() {
@@ -27,7 +28,7 @@ export component Fractal() {
             <div class="fractal-bar">
                 <p class="hint" role="status"><b>{view.Closer()}</b> Drawn in {picture.Took.Milliseconds()} ms by {picture.Workers} goroutines</p>
                 <div class="toolbar">
-                    <button type="button" class="btn quiet" disabled={view.Depth == 0} onClick={() => look(play.WholeSet)}>
+                    <button type="button" style={theme.BtnQuiet} disabled={view.Depth == 0} onClick={() => look(play.WholeSet)}>
                         <i class="ic ic-rotate-ccw" aria-hidden="true"></i>Start again
                     </button>
                 </div>

@@ -3,6 +3,7 @@ mod demos
 import (
     "fmt"
     "website/core/play"
+    "website/core/theme"
 )
 
 export component Minesweeper() {
@@ -22,7 +23,7 @@ export component Minesweeper() {
             <div class="toolbar">
                 <button
                     type="button"
-                    class="btn quiet"
+                    style={theme.BtnQuiet}
                     aria-pressed={flagging}
                     onClick={() => flagging = !flagging}
                 >
@@ -30,7 +31,7 @@ export component Minesweeper() {
                 </button>
                 <button
                     type="button"
-                    class="btn quiet"
+                    style={theme.BtnQuiet}
                     onClick={() => game = play.NewGame()}
                 >
                     <i class="ic ic-rotate-ccw" aria-hidden="true"></i>New game

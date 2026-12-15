@@ -1,0 +1,324 @@
+/* Guide pages */
+.guide-nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 2px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 24px;
+  text-decoration: none;
+}
+.guide-nav a:hover {
+  background: var(--soft);
+}
+.guide-nav a[aria-current] {
+  background: var(--pick);
+  color: var(--link);
+  font-weight: 700;
+}
+.guide-side nav {
+  margin-top: 16px;
+}
+.guide-picker {
+  margin: 0 -20px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--soft);
+}
+.guide-picker summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 24px;
+  list-style: none;
+  cursor: pointer;
+}
+.guide-picker summary::-webkit-details-marker {
+  display: none;
+}
+.guide-picker .ic {
+  margin-left: auto;
+}
+.guide-picker[open] .ic {
+  transform: rotate(180deg);
+}
+.guide-picker nav {
+  padding: 0 8px 12px;
+}
+.outline,
+.guide-side {
+  display: none;
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .guide-picker {
+    margin: 0 -40px;
+  }
+  .guide-picker summary {
+    padding: 12px 40px;
+  }
+  .guide-picker nav {
+    padding: 0 28px 12px;
+  }
+}
+@media (min-width: 1024px) {
+  .guide-picker {
+    display: none;
+  }
+  .guide-nav {
+    border-right: 1px solid var(--rule);
+  }
+  .guide-side,
+  .outline {
+    position: sticky;
+    top: 73px;
+    display: block;
+    max-height: calc(100vh - 73px);
+    overflow-y: auto;
+  }
+  .guide-side {
+    padding: 40px 32px 40px 3px;
+    margin-left: -3px;
+  }
+  .outline {
+    padding: 56px 0 40px;
+  }
+  .outline p {
+    margin: 0 0 9px;
+    color: var(--ink);
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 24px;
+  }
+  .outline a {
+    display: block;
+    margin-bottom: 9px;
+    color: var(--mute);
+    font-size: 15px;
+    line-height: 22px;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .outline a[data-level="3"] {
+    padding-left: 14px;
+  }
+  .outline a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .outline a.here {
+    color: var(--link);
+    font-weight: 600;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .outline {
+    display: none;
+  }
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  color: var(--ink);
+  font: 800 20px/26px var(--display);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.step small,
+.behind small {
+  display: block;
+  color: var(--mute);
+  font: 400 15px/22px var(--text);
+  letter-spacing: 0;
+}
+.step.next {
+  justify-content: flex-end;
+  text-align: right;
+  grid-column: -2;
+}
+.step .ic,
+.behind .ic {
+  color: var(--link);
+}
+.step:hover {
+  border-color: var(--ink);
+}
+
+/* Prose */
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose p {
+  margin: 14px 0;
+}
+.prose h2,
+.prose h3,
+.prose h4 {
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+}
+.prose h2 {
+  margin: 56px 0 14px;
+  font-size: 28px;
+  line-height: 34px;
+}
+.prose h3 {
+  margin: 36px 0 14px;
+  font-size: 21px;
+  line-height: 28px;
+}
+.prose h4 {
+  margin: 28px 0 14px;
+  font-size: 18px;
+  line-height: 24px;
+}
+@media (min-width: 768px) {
+  .prose h2 {
+    font-size: 34px;
+    line-height: 42px;
+  }
+  .prose h3 {
+    font-size: 23px;
+    line-height: 28px;
+  }
+  .prose h4 {
+    font-size: 19px;
+  }
+}
+.prose :is(h2, h3, h4) a {
+  color: inherit;
+  text-decoration: none;
+}
+.prose :is(h2, h3, h4) a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.prose a {
+  text-underline-offset: 3px;
+}
+.prose strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.prose :not(pre) > code {
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 0.94em;
+  overflow-wrap: anywhere;
+}
+.prose :is(h2, h3, h4) code {
+  font: inherit;
+}
+.prose a code {
+  color: inherit !important;
+}
+.prose ul,
+.prose ol {
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+.prose li {
+  position: relative;
+  margin: 8px 0;
+  padding-left: 24px;
+}
+.prose ul > li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 11px;
+  width: 6px;
+  height: 6px;
+  background: var(--blue);
+}
+.prose ol {
+  counter-reset: n;
+}
+.prose ol > li {
+  counter-increment: n;
+}
+.prose ol > li::before {
+  content: counter(n) ".";
+  position: absolute;
+  left: 0;
+  color: var(--link);
+  font-weight: 600;
+}
+.prose blockquote {
+  display: flex;
+  gap: 14px;
+  margin: 20px 0;
+  padding: 18px 22px;
+  border-radius: 10px;
+  background: var(--pick);
+}
+.prose blockquote .ic {
+  width: 22px;
+  height: 22px;
+  margin-top: 3px;
+  color: var(--link);
+}
+.prose blockquote > div {
+  min-width: 0;
+}
+.prose blockquote > div > :first-child {
+  margin-top: 0;
+}
+.prose blockquote > div > :last-child {
+  margin-bottom: 0;
+}
+.code {
+  position: relative;
+  margin: 16px 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--code);
+}
+.prose .code p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--code-rule);
+  color: #b7c2d6;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 20px;
+}
+.code p .ic {
+  width: 18px;
+  height: 18px;
+  color: #8c9ab5;
+}
+.code .copy {
+  position: absolute;
+  right: 2px;
+  top: 1px;
+  font-size: 14px;
+}
+.code pre {
+  padding: 16px 16px 18px;
+}
+@media (max-width: 767px) {
+  .code pre {
+    font-size: 13px;
+    line-height: 21px;
+  }
+}
+

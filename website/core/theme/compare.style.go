@@ -215,4 +215,18 @@ var (
 			},
 		},
 	}
+
+	CompareLink = styles.Style{
+		Margin:     "0",
+		FontSize:   "17px",
+		LineHeight: "26px",
+		Rules: map[string]*styles.Style{
+			" a": {
+				Display:    "inline-flex",
+				AlignItems: "center",
+				Gap:        "6px",
+				FontWeight: "600",
+			},
+		},
+	}
 )

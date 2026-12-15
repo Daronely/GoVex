@@ -3,6 +3,7 @@ mod demos
 import (
     "go/format"
     "strings"
+    "website/core/theme"
 )
 
 const ragged = `package main
@@ -49,8 +50,8 @@ export component Gofmt() {
                 ></textarea>
             </label>
             <div class="toolbar">
-                <button type="button" class="btn" onClick={run}>Format</button>
-                <button type="button" class="btn quiet" onClick={reset}>
+                <button type="button" style={theme.Btn} onClick={run}>Format</button>
+                <button type="button" style={theme.BtnQuiet} onClick={reset}>
                     <i class="ic ic-rotate-ccw" aria-hidden="true"></i>Start over
                 </button>
                 <p class="hint" role="status">{note}</p>

@@ -3,6 +3,7 @@ mod demos
 import (
     "fmt"
     "website/core/play"
+    "website/core/theme"
 )
 
 export component WorkerPool() {
@@ -28,7 +29,7 @@ export component WorkerPool() {
     return (
         <div class="stack pool">
             <div class="toolbar">
-                <button type="button" class="btn" disabled={busy} onClick={start}>{busy ? "Running" : "Run 48 jobs"}</button>
+                <button type="button" style={theme.Btn} disabled={busy} onClick={start}>{busy ? "Running" : "Run 48 jobs"}</button>
                 <span class="pool-size">Workers</span>
                 @go(for _, n := range []int{1, 2, 4, 8} {
                         <button type="button" class="chip" aria-pressed={fmt.Sprint(n == workers)} disabled={busy} onClick={() => workers = n}>{n}</button>

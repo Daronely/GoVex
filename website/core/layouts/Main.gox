@@ -1,11 +1,12 @@
 mod layouts
 
+from "css" use { "tokens.css", "base.css", "controls.css", "connection.css" }
+from "ui" use { SiteFooter }
+
 import (
     "govex/router"
     "website/core/theme"
 )
-
-from "ui" use { SiteFooter }
 
 export component Main(nav *router.Nav) {
 	home := nav.IsExact("/")

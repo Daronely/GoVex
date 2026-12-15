@@ -1,6 +1,9 @@
 mod demos
 
-import "website/core/play"
+import (
+    "website/core/play"
+    "website/core/theme"
+)
 
 export component UndoBoard() {
     flow board = play.Board
@@ -10,7 +13,7 @@ export component UndoBoard() {
             <div class="toolbar">
                 <button
                     type="button"
-                    class="btn quiet"
+                    style={theme.BtnQuiet}
                     disabled={!board.Ctrl.CanUndo()}
                     onClick={() => board.Ctrl.Undo()}
                 >
@@ -18,7 +21,7 @@ export component UndoBoard() {
                 </button>
                 <button
                     type="button"
-                    class="btn quiet"
+                    style={theme.BtnQuiet}
                     disabled={!board.Ctrl.CanRedo()}
                     onClick={() => board.Ctrl.Redo()}
                 >

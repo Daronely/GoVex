@@ -1,11 +1,12 @@
 mod pages
 
+from "css" use { "examples.css", "demos.css" }
+from "demos" use { SplitBill }
+
 import (
     "govex/router"
     "website/core/theme"
 )
-
-from "demos" use { SplitBill }
 
 // Compare runs the same component in the browser and on the server, then sets GoVex
 // next to other ways of building the same page.

@@ -235,6 +235,10 @@ var (
 		GridTemplateColumns: "minmax(0, 1fr)",
 		Md:                  &styles.Style{GridTemplateColumns: "repeat(2, minmax(0, 1fr))"},
 		Lg:                  &styles.Style{GridTemplateColumns: "2fr 1fr 1fr"},
+		Rules: map[string]*styles.Style{
+			" .card-board":      {Lg: &styles.Style{Display: "block"}},
+			" .card-board + .px": {Lg: &styles.Style{Display: "none"}},
+		},
 	}
 
 	StartRow  = wrap("0", "0", "0").Merge(between("28px", "center"))

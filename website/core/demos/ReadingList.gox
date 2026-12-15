@@ -3,6 +3,7 @@ mod demos
 import (
     "slices"
     "strings"
+    "website/core/theme"
 )
 
 type book struct {
@@ -47,7 +48,7 @@ export component ReadingList() {
                         }}
                     />
                 </label>
-                <button type="button" class="btn" onClick={add}>Add</button>
+                <button type="button" style={theme.Btn} onClick={add}>Add</button>
             </div>
             <p class="hint">Enter adds the title. Escape clears the field.</p>
             @go(if len(books) == 0 {

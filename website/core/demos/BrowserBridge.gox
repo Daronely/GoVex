@@ -1,6 +1,9 @@
 mod demos
 
-import "time"
+import (
+    "time"
+    "website/core/theme"
+)
 
 export component BrowserBridge() {
     state asked = false
@@ -21,7 +24,7 @@ export component BrowserBridge() {
         <div class="stack">
             <p class="lead">A Go handler asks the browser three questions, then works out your local time on the server.</p>
             <div class="toolbar">
-                <button type="button" class="btn" onClick={ask}>Ask the browser</button>
+                <button type="button" style={theme.Btn} onClick={ask}>Ask the browser</button>
             </div>
             @go(if asked {
                     <dl class="facts">

@@ -1,14 +1,15 @@
 mod pages
 
+from "css" use { "examples.css", "demos.css" }
+from "ui" use { SourceView }
+from "demos" use { Stage }
+
 import (
     "govex/router"
     "website/core/catalog"
     "website/core/guides"
     "website/core/theme"
 )
-
-from "ui" use { SourceView }
-from "demos" use { Stage }
 
 export component Example(nav *router.Nav, slug string) {
     example, prev, next, ok := catalog.Find(slug)
