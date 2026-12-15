@@ -78,6 +78,7 @@ type Style struct {
 	Visibility     string
 	UserSelect     string
 	Outline        string
+	OutlineColor   string
 	OutlineOffset  string
 	Resize         string
 	Appearance     string
@@ -233,6 +234,7 @@ func (s *Style) appendCSS(dst []byte) []byte {
 	writeProp("visibility", s.Visibility)
 	writeProp("user-select", s.UserSelect)
 	writeProp("outline", s.Outline)
+	writeProp("outline-color", s.OutlineColor)
 	writeProp("outline-offset", s.OutlineOffset)
 	writeProp("resize", s.Resize)
 	writeProp("appearance", s.Appearance)

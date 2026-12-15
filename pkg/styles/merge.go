@@ -75,6 +75,7 @@ func (s Style) Merge(override Style) Style {
 		Visibility:          pick(s.Visibility, override.Visibility),
 		UserSelect:          pick(s.UserSelect, override.UserSelect),
 		Outline:             pick(s.Outline, override.Outline),
+		OutlineColor:        pick(s.OutlineColor, override.OutlineColor),
 		OutlineOffset:       pick(s.OutlineOffset, override.OutlineOffset),
 		Resize:              pick(s.Resize, override.Resize),
 		Appearance:          pick(s.Appearance, override.Appearance),

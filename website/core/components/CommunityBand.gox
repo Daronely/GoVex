@@ -20,6 +20,8 @@ var homeContributors = []contributor{
 
 // CommunityBand renders the contributors showcase and contribution CTA.
 export component CommunityBand() {
+	state showContrib = false
+
 	return (
 		<section style={theme.Wrap} aria-label="Community">
 			<div style={theme.CommunityBand}>
@@ -40,9 +42,12 @@ export component CommunityBand() {
 				<div style={theme.ContribCTA}>
 					<h2 style={theme.ContribCTATitle}>Want to see your avatar here?</h2>
 					<p style={theme.ContribCTAText}>Pick an open issue and ship your first PR to GoVex.</p>
-					<a style={theme.ContribCTAButton} href="https://github.com/newoxanamerym/GoVex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Start contributing<i class="ic ic-arrow-right" aria-hidden="true"></i></a>
+					<button type="button" style={theme.ContribCTAButton} onClick={() => showContrib = true}>Start contributing<i class="ic ic-arrow-right" aria-hidden="true"></i></button>
 				</div>
 			</div>
+			@go(if showContrib {
+				<ContributeModal onClose={func() { showContrib = false }} />
+			})
 		</section>
 	)
 }

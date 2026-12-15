@@ -298,4 +298,69 @@ var (
 	}
 	StartGap     = styles.Style{Height: "48px", Md: &styles.Style{Height: "72px"}}
 	HeroQuietBtn = BtnQuiet.Merge(HeroQuiet)
+
+	BenchGrid = styles.Style{
+		Display:  "grid",
+		GridCols: "minmax(0, 1fr)",
+		Gap:      "16px",
+		Margin:   "28px 0 22px",
+		Sm:       &styles.Style{GridCols: "repeat(2, minmax(0, 1fr))"},
+		Lg:       &styles.Style{GridCols: "repeat(4, minmax(0, 1fr))"},
+	}
+
+	BenchCard = styles.Style{
+		Display: "grid",
+		Gap:     "6px",
+		Padding: "20px",
+		Radius:  "14px",
+		Bg:      "var(--card)",
+		Border:  "1px solid var(--rule)",
+		Shadow:  "0 6px 20px rgba(10, 15, 28, .04)",
+		Rules: map[string]*styles.Style{
+			" strong": {
+				FontFamily:    "var(--display)",
+				FontWeight:    "900",
+				FontSize:      "34px",
+				LineHeight:    "38px",
+				LetterSpacing: "-0.03em",
+				Color:         "var(--blue)",
+			},
+			" b": {
+				FontSize:   "15px",
+				LineHeight: "22px",
+				Color:      "var(--ink)",
+			},
+			" span": {
+				FontSize:   "14px",
+				LineHeight: "20px",
+				Color:      "var(--mute)",
+			},
+		},
+	}
+
+	BenchFoot = styles.Style{
+		Display:        "flex",
+		FlexWrap:       "wrap",
+		AlignItems:     "center",
+		JustifyContent: "space-between",
+		Gap:            "12px",
+		Margin:         "18px 0 0",
+		Rules: map[string]*styles.Style{
+			" > p": {Margin: "0", FontSize: "15px", LineHeight: "22px", Color: "var(--mute)"},
+		},
+	}
+
+	BenchCmd = styles.Style{
+		Display:    "inline-flex",
+		AlignItems: "center",
+		Gap:        "12px",
+		Padding:    "6px 8px 6px 14px",
+		Radius:     "10px",
+		Bg:         "var(--navy)",
+		Color:      "#fff",
+		Rules: map[string]*styles.Style{
+			" code":  {FontSize: "14px"},
+			" .copy": {Color: "#8fb8ff"},
+		},
+	}
 )

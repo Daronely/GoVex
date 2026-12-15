@@ -155,6 +155,7 @@ var (
 	DemoSplitInputs = styles.Style{
 		Display: "grid",
 		Gap:     "20px",
+		Outline: "none",
 	}
 
 	DemoSplitInputsTwo = DemoSplitInputs.Merge(styles.Style{
@@ -198,7 +199,7 @@ var (
 				LineHeight: "24px",
 			},
 			" :focus-visible": {
-				Extra: map[string]string{"outline-color": "#fff"},
+				OutlineColor: "#fff",
 			},
 			" .link": {
 				Display:        "flex",

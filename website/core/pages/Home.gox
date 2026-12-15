@@ -3,6 +3,7 @@ mod pages
 from "ui" use { 
         HomeHero, 
         CommunityBand, 
+        BenchSection,
         ChoresSection, 
         WallBand, 
         PicksSection, 
@@ -22,6 +23,7 @@ export component Home(nav *router.Nav) {
 		<div>
 			<HomeHero />
 			<CommunityBand />
+			<BenchSection />
 			<ChoresSection />
 			<WallBand />
 			<PicksSection />
