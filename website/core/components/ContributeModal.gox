@@ -1,6 +1,9 @@
 mod ui
 
-import "website/core/theme"
+import (
+	"govex/router"
+	"website/core/theme"
+)
 
 // ContributeModal renders a translucent macOS-style glass overlay with contribution steps.
 export component ContributeModal(onClose func()) {
@@ -46,14 +49,14 @@ export component ContributeModal(onClose func()) {
 							<b>4</b>
 							<div>
 								<strong>Open a Pull Request</strong>
-								<small>Describe what changed and join the roadmap conversation in Discussion #203.</small>
+								<small>Describe what changed and join the roadmap conversation in Discussions.</small>
 							</div>
 						</li>
 					</ol>
 					<div style={theme.MacActions}>
-						<a style={theme.Btn} href="https://github.com/newoxanamerym/GoVex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Browse issues<i class="ic ic-arrow-right" aria-hidden="true"></i></a>
-						<a style={theme.BtnQuiet} href="https://github.com/newoxanamerym/GoVex">Star on GitHub</a>
-						<a style={theme.BtnQuiet} href="https://github.com/newoxanamerym/GoVex/discussions/203">Discussion #203</a>
+						<router.Link to="https://github.com/newoxanamerym/GoVex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22" style={theme.Btn}>Browse issues<i class="ic ic-arrow-right" aria-hidden="true"></i></router.Link>
+						<router.Link to="https://github.com/newoxanamerym/GoVex" style={theme.BtnQuiet}>Star on GitHub</router.Link>
+						<router.Link to="https://github.com/newoxanamerym/GoVex/discussions" style={theme.BtnQuiet}>Discussions</router.Link>
 					</div>
 				</div>
 			</div>
