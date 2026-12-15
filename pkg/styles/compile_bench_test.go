@@ -55,4 +55,58 @@ func BenchmarkStyleCompileClass(b *testing.B) {
 			}
 		})
 	}
+
+	richRules := Style{
+		Display: "flex",
+		Gap:     "16px",
+		Padding: "20px",
+		Radius:  "14px",
+		Bg:      "var(--card)",
+		Extra:   map[string]string{"border-color": "var(--rule)", "box-shadow": "0 1px 2px rgba(0,0,0,.05)"},
+		Md:      &Style{Padding: "32px"},
+		Rules: map[string]*Style{
+			" > h2":    {FontSize: "20px", FontWeight: "700"},
+			" > p":     {Color: "var(--mute)", FontSize: "15px"},
+			" a":       {Color: "var(--link)", TextDecoration: "none"},
+			" a:hover": {TextDecoration: "underline"},
+			" .ic":     {Width: "18px", Height: "18px"},
+			" .badge":  {Display: "inline-flex", Padding: "2px 8px"},
+			" .meta":   {Color: "var(--mute)", FontSize: "13px"},
+			" .foot":   {MarginTop: "12px"},
+			" .extra":  {Overflow: "hidden"},
+			" .extra2": {MinWidth: "0"},
+		},
+	}
+
+	b.Run("rich_rules_cached", func(b *testing.B) {
+		_, _ = richRules.CompileClass()
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			benchmarkCompiledClass, benchmarkCompiledCSS = richRules.CompileClass()
+		}
+	})
+
+	override := Style{
+		Bg:     "var(--sun)",
+		Margin: "8px 0 0",
+		Md:     &Style{Margin: "16px 0 0"},
+	}
+	b.Run("merge_and_compile_cached", func(b *testing.B) {
+		_, _ = richRules.Merge(override).CompileClass()
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			benchmarkCompiledClass, benchmarkCompiledCSS = richRules.Merge(override).CompileClass()
+		}
+	})
+
+	b.Run("inline_css", func(b *testing.B) {
+		plain := Style{Display: "flex", AlignItems: "center", Gap: "8px", Padding: "12px 16px", Color: "#111"}
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			benchmarkCompiledCSS = plain.CSS()
+		}
+	})
 }

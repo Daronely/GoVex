@@ -59,7 +59,7 @@ export component Docs(nav *router.Nav, slug string) {
                                 <p style={theme.Lead}>{guide.Summary}</p>
                                 <a class="more" href={"https://github.com/newoxanamerym/GoVex/edit/master/docs/" + guide.Slug + ".md"}><i class="ic ic-pencil" aria-hidden="true"></i>Edit this guide on GitHub</a>
                             </header>
-                            <div class="prose" style={theme.Prose.Merge(theme.ProseTables)}>{guide.Doc.Body}</div>
+                            <div class="prose" style={theme.ProseFull}>{guide.Doc.Body}</div>
                             <nav style={theme.Steps} aria-label="More guides">
                                 @go(if prev.Slug != "" {
                                         <router.Link to={"/docs/" + prev.Slug} style={theme.Step}><i class="ic ic-arrow-left" aria-hidden="true"></i><span><small>Previous</small>{prev.Title}</span></router.Link>

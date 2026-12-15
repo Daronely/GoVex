@@ -334,4 +334,7 @@ var (
 			},
 		},
 	}
+
+	// ProseFull pre-merges Prose with ProseTables so Docs renders without per-request cloning.
+	ProseFull = Prose.Merge(ProseTables)
 )

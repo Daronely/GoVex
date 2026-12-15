@@ -39,7 +39,7 @@ export component CommunityBand() {
 				<div style={theme.ContribCTA}>
 					<h2 style={theme.ContribCTATitle}>Want to see your avatar here?</h2>
 					<p style={theme.ContribCTAText}>Pick an open issue and ship your first PR to GoVex.</p>
-					<a style={theme.Btn.Merge(theme.ContribCTABtn)} href="https://github.com/newoxanamerym/GoVex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Start contributing<i class="ic ic-arrow-right" aria-hidden="true"></i></a>
+					<a style={theme.ContribCTAButton} href="https://github.com/newoxanamerym/GoVex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Start contributing<i class="ic ic-arrow-right" aria-hidden="true"></i></a>
 				</div>
 			</div>
 		</section>

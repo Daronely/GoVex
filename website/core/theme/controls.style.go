@@ -397,3 +397,6 @@ func buildControlsStyle() styles.Style {
 		},
 	}
 }
+
+// ShellControls pre-merges Shell and Controls so Main renders without per-request cloning.
+var ShellControls = Shell.Merge(Controls)

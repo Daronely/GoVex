@@ -1,7 +1,7 @@
 package styles
 
 import (
-	"sort"
+	"slices"
 )
 
 // Style provides a Flutter-inspired typed styling struct in pure Go.
@@ -262,12 +262,20 @@ func (s *Style) appendCSS(dst []byte) []byte {
 	writeProp("container-type", s.ContainerType)
 	writeProp("container-name", s.ContainerName)
 
-	if len(s.Extra) > 0 {
-		keys := make([]string, 0, len(s.Extra))
+	if n := len(s.Extra); n == 1 {
+		for k, v := range s.Extra {
+			writeProp(k, v)
+		}
+	} else if n > 1 {
+		var keyScratch [8]string
+		keys := keyScratch[:0]
+		if n > len(keyScratch) {
+			keys = make([]string, 0, n)
+		}
 		for k := range s.Extra {
 			keys = append(keys, k)
 		}
-		sort.Strings(keys)
+		slices.Sort(keys)
 		for _, k := range keys {
 			writeProp(k, s.Extra[k])
 		}

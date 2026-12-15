@@ -9,7 +9,10 @@ var (
 		Gap:                 "20px",
 		Margin:              "32px 0 0",
 		GridTemplateColumns: "minmax(0, 1fr)",
-		Lg:                  &styles.Style{GridTemplateColumns: "minmax(0, 1.35fr) minmax(0, 1fr)", Gap: "24px"},
+		Lg: &styles.Style{
+			GridTemplateColumns: "minmax(0, 1.35fr) minmax(0, 1fr)",
+			Gap:                 "24px",
+		},
 	}
 
 	ContribCard = styles.Style{
@@ -59,7 +62,10 @@ var (
 		Shadow:         "0 2px 8px rgba(11, 17, 32, .12)",
 		Overflow:       "hidden",
 		Transition:     "transform .14s ease, border-color .14s ease",
-		Hover:          &styles.Style{Transform: "translateY(-2px)", Border: "2px solid var(--blue)"},
+		Hover: &styles.Style{
+			Transform: "translateY(-2px)",
+			Border:    "2px solid var(--blue)",
+		},
 	}
 
 	ContribAvatarImg = styles.Style{
@@ -107,4 +113,6 @@ var (
 		Color:  "#0047d1",
 		Hover:  &styles.Style{Bg: "#eef4ff", Border: "1.5px solid #eef4ff"},
 	}
+
+	ContribCTAButton = Btn.Merge(ContribCTABtn)
 )

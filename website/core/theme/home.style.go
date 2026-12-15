@@ -296,5 +296,6 @@ var (
 			" .copy": {Color: "#8fb8ff"},
 		},
 	}
-	StartGap = styles.Style{Height: "48px", Md: &styles.Style{Height: "72px"}}
+	StartGap     = styles.Style{Height: "48px", Md: &styles.Style{Height: "72px"}}
+	HeroQuietBtn = BtnQuiet.Merge(HeroQuiet)
 )

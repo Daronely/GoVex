@@ -19,7 +19,7 @@ export component HomeHero() {
 						<p style={theme.HeroLead}>GoVex compiles .gox components into one Go binary. State lives on the server and the page updates over a WebSocket. There is no Node.js to install.</p>
 						<div style={theme.Actions}>
 							<router.Link to="/docs/getting-started" style={theme.Btn}>Get started<i class="ic ic-arrow-right" aria-hidden="true"></i></router.Link>
-							<router.Link to="/examples" style={theme.BtnQuiet.Merge(theme.HeroQuiet)}>See it running</router.Link>
+							<router.Link to="/examples" style={theme.HeroQuietBtn}>See it running</router.Link>
 						</div>
 					</div>
 					<img src="/art/mascot.svg" alt="The GoVex gopher riding a letter G" width="590" height="462" style={theme.Mascot} />
