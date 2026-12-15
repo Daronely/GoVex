@@ -31,9 +31,9 @@ export component RegexLab() {
             </label>
             <pre class="matches">@go(for _, part := range result.Parts {
                 if part.Match {
-                    <mark>{part.Text}</mark>
+                            <mark>{part.Text}</mark>
                 } else {
-                    <span>{part.Text}</span>
+                            <span>{part.Text}</span>
                 }
             })</pre>
         </div>

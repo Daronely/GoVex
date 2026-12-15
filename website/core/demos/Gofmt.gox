@@ -18,23 +18,23 @@ export component Gofmt() {
     state problem = ""
     state note = ""
 
-    run := func() {
-        problem, note = "", ""
-        out, err := format.Source([]byte(source))
-        if err != nil {
-            problem = "Line " + strings.TrimSpace(err.Error())
-            return
-        }
-        note = "Formatted"
-        if string(out) == source {
-            note = "Already formatted"
-        }
-        source = string(out)
-    }
+	run := func() {
+		problem, note = "", ""
+		out, err := format.Source([]byte(source))
+		if err != nil {
+			problem = "Line " + strings.TrimSpace(err.Error())
+			return
+		}
+		note = "Formatted"
+		if string(out) == source {
+			note = "Already formatted"
+		}
+		source = string(out)
+	}
 
-    reset := func() {
-        source, problem, note = ragged, "", ""
-    }
+	reset := func() {
+		source, problem, note = ragged, "", ""
+	}
 
     return (
         <div class="stack">
@@ -56,7 +56,7 @@ export component Gofmt() {
                 <p class="hint" role="status">{note}</p>
             </div>
             @go(if problem != "" {
-                <p class="hint bad" role="alert">{problem}</p>
+                    <p class="hint bad" role="alert">{problem}</p>
             })
         </div>
     )

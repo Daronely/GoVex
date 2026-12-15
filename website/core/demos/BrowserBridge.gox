@@ -24,16 +24,16 @@ export component BrowserBridge() {
                 <button type="button" class="btn" onClick={ask}>Ask the browser</button>
             </div>
             @go(if asked {
-                <dl class="facts">
-                    <div><dt>Language</dt><dd>{language}</dd></div>
-                    <div><dt>Window</dt><dd>{size}</dd></div>
-                    <div><dt>Server clock, your time zone</dt><dd>{clock}</dd></div>
-                </dl>
+                    <dl class="facts">
+                        <div><dt>Language</dt><dd>{language}</dd></div>
+                        <div><dt>Window</dt><dd>{size}</dd></div>
+                        <div><dt>Server clock, your time zone</dt><dd>{clock}</dd></div>
+                    </dl>
             } else {
-                <div class="empty">
-                    <strong>Nothing asked yet</strong>
-                    <span>Nothing is read until you press the button.</span>
-                </div>
+                    <div class="empty">
+                        <strong>Nothing asked yet</strong>
+                        <span>Nothing is read until you press the button.</span>
+                    </div>
             })
         </div>
     )

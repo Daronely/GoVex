@@ -7,31 +7,31 @@ export component Stage(slug string) {
         <div class="stage">
             @go(switch slug {
             case "pixel-wall":
-                <PixelWall />
+                    <PixelWall />
             case "worker-pool":
-                <WorkerPool />
+                    <WorkerPool />
             case "tiny-sheet":
-                <TinySheet />
+                    <TinySheet />
             case "fractal":
-                <Fractal />
+                    <Fractal />
             case "split-bill":
-                <SplitBill server />
+                    <SplitBill server />
             case "package-search":
-                <PackageSearch />
+                    <PackageSearch />
             case "reading-list":
-                <ReadingList server />
+                    <ReadingList server />
             case "undo-board":
-                <UndoBoard />
+                    <UndoBoard />
             case "regex-lab":
-                <RegexLab />
+                    <RegexLab />
             case "minesweeper":
-                <Minesweeper />
+                    <Minesweeper />
             case "gofmt":
-                <Gofmt />
+                    <Gofmt />
             case "auto-grid":
-                <AutoGrid />
+                    <AutoGrid />
             case "browser-bridge":
-                <BrowserBridge />
+                    <BrowserBridge />
             })
         </div>
     )

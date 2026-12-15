@@ -11,11 +11,11 @@ export component TinySheet() {
     state formula = saved["D5"]
     derived sheet = saved.With(at, formula)
 
-    choose := func(cell string) {
-        saved = sheet
-        at = cell
-        formula = saved[cell]
-    }
+	choose := func(cell string) {
+		saved = sheet
+		at = cell
+		formula = saved[cell]
+	}
 
     return (
         <div class="stack">
@@ -28,15 +28,15 @@ export component TinySheet() {
                     for _, column := range play.Letters {
                         cell := column + row
                         text, bad := sheet.Show(cell)
-                        <button
-                            type="button"
-                            class={fmt.Sprintf("cell row-%s col-%s", row, column)}
-                            title={cell}
-                            aria-label={cell + " " + text}
-                            aria-pressed={fmt.Sprint(cell == at)}
-                            data-bad={fmt.Sprint(bad)}
-                            onClick={() => choose(cell)}
-                        >{text}</button>
+                            <button
+                                type="button"
+                                class={fmt.Sprintf("cell row-%s col-%s", row, column)}
+                                title={cell}
+                                aria-label={cell + " " + text}
+                                aria-pressed={fmt.Sprint(cell == at)}
+                                data-bad={fmt.Sprint(bad)}
+                                onClick={() => choose(cell)}
+                            >{text}</button>
                     }
                 })
             </div>

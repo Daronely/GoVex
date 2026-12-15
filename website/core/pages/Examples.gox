@@ -10,13 +10,13 @@ from "ui" use { ExampleCard }
 
 export component Examples(nav *router.Nav) {
     state topic = ""
-    nav.SetTitle("Examples")
-    nav.SetMeta("description", "Runnable GoVex examples: minimal starters, multi-page routing, nested layouts, Go guards, and modular pkg/flow stores.")
-    nav.SetProperty("og:title", "GoVex Examples & Routing Tour")
-    nav.SetProperty("og:description", "Explore runnable GoVex apps and a live WebSocket playground with multi-page routing, persistent layouts, and Go guards.")
-    nav.SetProperty("og:image", "https://govex-website.onrender.com/logo-dark.png")
-    nav.SetProperty("og:type", "website")
-    nav.SetCanonical("https://govex-website.onrender.com/examples")
+	nav.SetTitle("Examples")
+	nav.SetMeta("description", "Runnable GoVex examples: minimal starters, multi-page routing, nested layouts, Go guards, and modular pkg/flow stores.")
+	nav.SetProperty("og:title", "GoVex Examples & Routing Tour")
+	nav.SetProperty("og:description", "Explore runnable GoVex apps and a live WebSocket playground with multi-page routing, persistent layouts, and Go guards.")
+	nav.SetProperty("og:image", "https://govex-website.onrender.com/logo-dark.png")
+	nav.SetProperty("og:type", "website")
+	nav.SetCanonical("https://govex-website.onrender.com/examples")
 
     return (
         <div>
@@ -27,13 +27,13 @@ export component Examples(nav *router.Nav) {
                 <div class="chips" role="group" aria-label="Show">
                     <button type="button" class="chip" aria-pressed={topic == ""} onClick={() => topic = ""}>All<span>{len(catalog.All())}</span></button>
                     @go(for _, t := range catalog.Topics() {
-                        <button type="button" class="chip" aria-pressed={topic == t.Name} onClick={() => topic = t.Name}>{t.Name}<span>{t.Count}</span></button>
+                            <button type="button" class="chip" aria-pressed={topic == t.Name} onClick={() => topic = t.Name}>{t.Name}<span>{t.Count}</span></button>
                     })
                 </div>
             </section>
             <div class="gallery" data-all={topic == ""} style={theme.Gallery}>
                 @go(for _, e := range catalog.ByTopic(topic) {
-                    <ExampleCard key={e.Slug} example={e} />
+                        <ExampleCard key={e.Slug} example={e} />
                 })
             </div>
             <section style={theme.Larger}>
@@ -45,16 +45,16 @@ export component Examples(nav *router.Nav) {
                         </thead>
                         <tbody>
                             @go(for _, app := range catalog.Apps {
-                                <tr>
-                                    <th scope="row"><a href={"https://github.com/newoxanamerym/GoVex/tree/master/examples/" + app.Name}>{app.Name}</a></th>
-                                    <td>{app.Does}</td>
-                                    <td>
-                                        <span class="with-copy">
-                                            <code>{"govex dev examples/" + app.Name}</code>
-                                            <button type="button" class="copy icon" data-copy={"govex dev examples/" + app.Name} aria-label={"Copy the command for " + app.Name}><i class="ic ic-copy" aria-hidden="true"></i></button>
-                                        </span>
-                                    </td>
-                                </tr>
+                                    <tr>
+                                        <th scope="row"><a href={"https://github.com/newoxanamerym/GoVex/tree/master/examples/" + app.Name}>{app.Name}</a></th>
+                                        <td>{app.Does}</td>
+                                        <td>
+                                            <span class="with-copy">
+                                                <code>{"govex dev examples/" + app.Name}</code>
+                                                <button type="button" class="copy icon" data-copy={"govex dev examples/" + app.Name} aria-label={"Copy the command for " + app.Name}><i class="ic ic-copy" aria-hidden="true"></i></button>
+                                            </span>
+                                        </td>
+                                    </tr>
                             })
                         </tbody>
                     </table>

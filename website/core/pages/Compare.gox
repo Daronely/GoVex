@@ -10,7 +10,7 @@ from "demos" use { SplitBill }
 // Compare runs the same component in the browser and on the server, then sets GoVex
 // next to other ways of building the same page.
 export component Compare(nav *router.Nav) {
-    nav.SetTitle("Server or browser")
+	nav.SetTitle("Server or browser")
 
     return (
         <div>

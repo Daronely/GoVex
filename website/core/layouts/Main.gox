@@ -8,7 +8,7 @@ import (
 from "ui" use { SiteFooter }
 
 export component Main(nav *router.Nav) {
-    home := nav.IsExact("/")
+	home := nav.IsExact("/")
 
     return (
         <div style={theme.Shell}>

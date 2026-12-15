@@ -10,9 +10,9 @@ export component SiteFooter(peek bool) {
     return (
         <div>
             @go(if peek {
-                <div style={theme.PeekRow}>
-                    <img src="/art/peek.svg" alt="" width="320" height="160" style={theme.Peek} />
-                </div>
+                    <div style={theme.PeekRow}>
+                        <img src="/art/peek.svg" alt="" width="320" height="160" style={theme.Peek} />
+                    </div>
             })
             <footer class="site-footer">
                 <div style={theme.FooterGrid}>
