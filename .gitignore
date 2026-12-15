@@ -20,3 +20,5 @@ node_modules/
 .idea/
 tmp/
 private/
+# Benchmark runs (scripts/bench.sh writes bench-<date>.txt)
+bench-*.txt
