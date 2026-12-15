@@ -1,6 +1,6 @@
 mod pages
 
-from "css" use { "examples.css", "demos.css" }
+from "css" use "demos.css"
 from "ui" use { SourceView }
 from "demos" use { Stage }
 
@@ -45,11 +45,11 @@ export component Example(nav *router.Nav, slug string) {
                     <div style={theme.ExampleSide}>
                         <Stage key={example.Slug} slug={example.Slug} />
                         <p class="static-note" style={theme.StaticNote}>This is the static copy of the site, so the example does not answer. <a href="https://github.com/newoxanamerym/GoVex/tree/master/website">Run it from a clone</a> to use it.</p>
-                        <section class="wire">
-                            <h2>Between browser and server<span>Measured in this tab</span></h2>
+                        <section style={theme.WireBox}>
+                            <h2>Between browser and server<span class="wire-note">Measured in this tab</span></h2>
                             <wire-log rows="4"></wire-log>
                         </section>
-                        <router.Link to={"/docs/" + guide.Slug} class="behind">
+                        <router.Link to={"/docs/" + guide.Slug} style={theme.BehindLink}>
                             <i class={"px s48 px-" + guide.Icon} aria-hidden="true"></i>
                             <span><small>The guide behind this example</small>{guide.Title}</span>
                             <i class="ic ic-arrow-right" aria-hidden="true"></i>

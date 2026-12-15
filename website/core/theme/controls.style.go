@@ -66,4 +66,62 @@ var (
 		Color:       "var(--navy)",
 		Hover:       &styles.Style{Bg: "rgba(11, 17, 32, 0.08)"},
 	})
+
+	Link = styles.Style{
+		Padding:        "0",
+		Border:         "0",
+		Bg:             "none",
+		Color:          "var(--link)",
+		FontWeight:     "700",
+		TextDecoration: "underline",
+		Extra:          map[string]string{"text-underline-offset": "3px"},
+	}
+
+	Hint = styles.Style{
+		Margin:     "0",
+		Color:      "var(--mute)",
+		FontSize:   "15px",
+		LineHeight: "24px",
+	}
+
+	HintBad = Hint.Merge(styles.Style{
+		Color:      "var(--bad)",
+		FontWeight: "600",
+	})
+
+	Chips = styles.Style{
+		Display:  "flex",
+		Gap:      "8px",
+		MaxWidth: "100%",
+		Margin:   "0 -20px",
+		Padding:  "4px 20px",
+		Overflow: "auto",
+		Extra:    map[string]string{"scrollbar-width": "none"},
+		Md: &styles.Style{
+			Margin:   "0",
+			Padding:  "4px 0",
+			FlexWrap: "wrap",
+			Overflow: "visible",
+		},
+	}
+
+	Chip = styles.Style{
+		Display:    "flex",
+		Gap:        "8px",
+		FlexShrink: "0",
+		Padding:    "7px 14px",
+		Border:     "1px solid var(--control)",
+		Radius:     "8px",
+		Bg:         "var(--bg)",
+		Color:      "var(--ink)",
+		FontWeight: "600",
+		FontSize:   "16px",
+		LineHeight: "24px",
+		Hover:      &styles.Style{BorderColor: "var(--ink)"},
+		Rules: map[string]*styles.Style{
+			" span":                      {FontWeight: "400", Color: "var(--mute)"},
+			`[aria-pressed="true"]`:      {Bg: "var(--ink)", BorderColor: "var(--ink)", Color: "var(--bg)"},
+			`[aria-pressed="true"] span`: {Color: "inherit"},
+		},
+	}
 )

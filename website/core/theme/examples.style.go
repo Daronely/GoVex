@@ -51,7 +51,26 @@ var (
 		Radius:   "14px",
 		Bg:       "var(--code)",
 		Rules: map[string]*styles.Style{
-			" pre": {Padding: "18px 20px"},
+			" pre": {
+				Padding:    "18px 20px",
+				FontSize:   "13px",
+				LineHeight: "21px",
+				Md:         &styles.Style{FontSize: "15px", LineHeight: "24px"},
+			},
+			" .copy span": {
+				Position: "absolute",
+				Width:    "1px",
+				Height:   "1px",
+				Overflow: "hidden",
+				Extra:    map[string]string{"clip-path": "inset(50%)"},
+				Md: &styles.Style{
+					Position: "static",
+					Width:    "auto",
+					Height:   "auto",
+					Overflow: "visible",
+					Extra:    map[string]string{"clip-path": "none"},
+				},
+			},
 		},
 	}
 
@@ -72,6 +91,61 @@ var (
 			" button:hover":                {Color: white},
 			` button[aria-pressed="true"]`: {Extra: map[string]string{"border-color": "var(--sun)"}, Color: white, FontWeight: "600"},
 			" button:only-child":           {Cursor: "default"},
+		},
+	}
+
+	WireBox = styles.Style{
+		Overflow: "hidden",
+		Border:   "1px solid var(--rule)",
+		Radius:   "14px",
+		Rules: map[string]*styles.Style{
+			" h2": {
+				Display:        "flex",
+				AlignItems:     "center",
+				JustifyContent: "space-between",
+				Gap:            "12px",
+				Margin:         "0",
+				Padding:        "14px 20px",
+				Extra:          map[string]string{"border-bottom": "1px solid var(--rule)"},
+				Bg:             "var(--soft)",
+				Color:          "var(--ink)",
+				FontFamily:     "var(--display)",
+				FontWeight:     "800",
+				FontSize:       "19px",
+				LineHeight:     "26px",
+				LetterSpacing:  "-0.02em",
+			},
+			" h2 span": {
+				Color:         "var(--mute)",
+				FontFamily:    "var(--text)",
+				FontWeight:    "400",
+				FontSize:      "15px",
+				LineHeight:    "24px",
+				LetterSpacing: "0",
+			},
+			" .wire-note": {
+				Display: "none",
+				Sm:      &styles.Style{Display: "inline"},
+			},
+			" wire-log":           {Display: "block", MinHeight: "41px"},
+			` wire-log[rows="4"]`: {MinHeight: "164px"},
+		},
+	}
+
+	BehindLink = styles.Style{
+		Display:        "flex",
+		AlignItems:     "center",
+		Gap:            "18px",
+		Color:          "var(--ink)",
+		FontFamily:     "var(--display)",
+		FontWeight:     "800",
+		FontSize:       "22px",
+		LineHeight:     "28px",
+		LetterSpacing:  "-0.02em",
+		TextDecoration: "none",
+		Rules: map[string]*styles.Style{
+			":hover span": {TextDecoration: "underline", Extra: map[string]string{"text-underline-offset": "4px"}},
+			" small":      {TextDecoration: "none"},
 		},
 	}
 )

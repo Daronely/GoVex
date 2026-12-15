@@ -78,7 +78,8 @@ var (
 		Radius:   "14px",
 		Bg:       "var(--bg)",
 		Rules: map[string]*styles.Style{
-			" wire-log": {BorderTop: "1px solid var(--rule)", Bg: "var(--soft)"},
+			" wire-log":           {Display: "block", MinHeight: "41px", BorderTop: "1px solid var(--rule)", Bg: "var(--soft)"},
+			` wire-log[rows="2"]`: {MinHeight: "82px"},
 		},
 	}
 

@@ -165,11 +165,17 @@ var (
 		FlexDirection: "column",
 		Gap:           "12px",
 		Margin:        "16px 0 0",
+		Rules: map[string]*styles.Style{
+			" .px.s96": {Extra: map[string]string{"--s": "56px"}},
+		},
 		Md: &styles.Style{
 			FlexDirection: "row",
 			AlignItems:    "center",
 			Gap:           "32px",
 			Margin:        "28px 0 0",
+			Rules: map[string]*styles.Style{
+				" .px.s96": {Extra: map[string]string{"--s": "96px"}},
+			},
 		},
 	}
 	ExampleBody = Wrap.Merge(

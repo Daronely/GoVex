@@ -32,7 +32,7 @@ export component WorkerPool() {
                 <button type="button" style={theme.Btn} disabled={busy} onClick={start}>{busy ? "Running" : "Run 48 jobs"}</button>
                 <span class="pool-size">Workers</span>
                 @go(for _, n := range []int{1, 2, 4, 8} {
-                        <button type="button" class="chip" aria-pressed={fmt.Sprint(n == workers)} disabled={busy} onClick={() => workers = n}>{n}</button>
+                        <button type="button" style={theme.Chip} aria-pressed={fmt.Sprint(n == workers)} disabled={busy} onClick={() => workers = n}>{n}</button>
                 })
             </div>
             <div class="jobs" aria-hidden="true">
@@ -41,7 +41,7 @@ export component WorkerPool() {
                 })
             </div>
             @go(if len(runs) == 0 {
-                    <p class="hint">Each square is a job that waits a moment, like a slow API call. Try 1 worker, then 8.</p>
+                    <p style={theme.Hint}>Each square is a job that waits a moment, like a slow API call. Try 1 worker, then 8.</p>
             })
             <dl class="runs" aria-live="polite">
                 @go(for _, run := range runs {

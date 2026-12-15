@@ -63,51 +63,6 @@
   font-size: 0.94em;
   overflow-wrap: anywhere;
 }
-.chips {
-  display: flex;
-  gap: 8px;
-  max-width: 100%;
-  margin: 0 -20px;
-  padding: 4px 20px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.chip {
-  display: flex;
-  gap: 8px;
-  flex-shrink: 0;
-  padding: 7px 14px;
-  border: 1px solid var(--control);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 16px;
-  line-height: 24px;
-}
-.chip span {
-  font-weight: 400;
-  color: var(--mute);
-}
-.chip:hover {
-  border-color: var(--ink);
-}
-.chip[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--bg);
-}
-.chip[aria-pressed="true"] span {
-  color: inherit;
-}
-@media (min-width: 768px) {
-  .chips {
-    margin: 0;
-    padding: 4px 0;
-    flex-wrap: wrap;
-    overflow: visible;
-  }
-}
 
 /* Fields */
 input[type="text"],

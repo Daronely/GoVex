@@ -1,6 +1,6 @@
 mod pages
 
-from "css" use { "examples.css", "demos.css" }
+from "css" use "demos.css"
 from "demos" use { SplitBill }
 
 import (
