@@ -92,57 +92,6 @@ var (
 	Body = styles.Style{Margin: "0", MaxWidth: "420px"}
 )
 
-// Home.
-var (
-	Hero     = styles.Style{}
-	HeroRow  = Wrap.Merge(between("8px", "flex-end"))
-	HeroText = column(
-		"22px",
-	).Merge(styles.Style{Padding: "28px 0 36px", Lg: &styles.Style{Padding: "64px 0 124px", Gap: "26px"}})
-	HeroTitle = heading(
-		"clamp(50px, 6.4vw, 92px)",
-		".96",
-	).Merge(styles.Style{MaxWidth: "650px"})
-	HeroLead = Lead.Merge(styles.Style{MaxWidth: "560px"})
-	Mascot   = styles.Style{
-		Display: "block",
-		Width:   "min(330px, 100%)",
-		Height:  "auto",
-		Margin:  "0 0 0 auto",
-		Lg:      &styles.Style{Width: "min(590px, 44vw)", FlexShrink: "0", Margin: "0"},
-	}
-
-	// The demo panel overlaps the bottom of the hero band.
-	DemoBand = styles.Style{}
-	DemoCols = styles.Style{Display: "grid", GridTemplateColumns: "minmax(0, 1fr)",
-		Lg: &styles.Style{GridTemplateColumns: "412px minmax(0, 1fr)"}}
-	DemoApp = styles.Style{Padding: "24px 20px", Md: &styles.Style{Padding: "32px 36px"}}
-
-	Section   = wrap("64px", "88px", "112px")
-	Band      = styles.Style{Bg: cobalt, Color: white}
-	BandRow   = wrap("56px", "72px", "96px").Merge(between("28px", "center"))
-	BandText  = column("22px").Merge(styles.Style{MaxWidth: "570px"})
-	BandTitle = SectionTitle.Merge(styles.Style{Color: white})
-	BandWall  = styles.Style{Lg: &styles.Style{Width: "52%", MaxWidth: "660px", FlexShrink: "0"}}
-
-	TitleRow = between(
-		"12px",
-		"flex-end",
-	).Merge(styles.Style{Margin: "0 0 28px", Lg: &styles.Style{Margin: "0 0 40px"}})
-	Picks = styles.Style{
-		Display:             "grid",
-		Gap:                 "32px 24px",
-		GridTemplateColumns: "minmax(0, 1fr)",
-		Md:                  &styles.Style{GridTemplateColumns: "repeat(2, minmax(0, 1fr))"},
-		Lg:                  &styles.Style{GridTemplateColumns: "2fr 1fr 1fr"},
-	}
-
-	StartRow  = wrap("0", "0", "0").Merge(between("28px", "center"))
-	StartText = column("16px").Merge(styles.Style{MaxWidth: "440px"})
-	Commands  = styles.Style{Lg: &styles.Style{Width: "61%", MaxWidth: "780px"}}
-	StartGap  = styles.Style{Height: "48px", Md: &styles.Style{Height: "72px"}}
-)
-
 // Docs, gallery and example pages.
 var (
 	Top      = wrap("36px", "56px", "64px").Merge(column("16px"))

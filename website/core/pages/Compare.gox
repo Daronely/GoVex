@@ -30,21 +30,21 @@ export component Compare(nav *router.Nav) {
                     </div>
                 </div>
             </section>
-            <div class="compare">
-                <div class="compare-pair">
-                    <section class="side side-browser">
+            <div style={theme.Compare}>
+                <div style={theme.ComparePair}>
+                    <section style={theme.CompareSideBrowser}>
                         <h2><span class="dot"></span>In your browser<code>--client-js</code></h2>
-                        <div class="side-body">
+                        <div style={theme.CompareSideBody}>
                             <SplitBill />
                         </div>
                         <move-timer></move-timer>
                     </section>
-                    <section class="side side-server">
+                    <section style={theme.CompareSideServer}>
                         <h2><span class="dot"></span>On the server<small class="static-only">recorded, 100 ms away</small></h2>
-                        <div class="side-body live-only">
+                        <div class="live-only" style={theme.CompareSideBody}>
                             <SplitBill server />
                         </div>
-                        <div class="side-body static-only">
+                        <div class="static-only" style={theme.CompareSideBody}>
                             <video src="/compare/server.mp4" poster="/compare/server.png" controls muted playsinline preload="none" aria-label="Recording of the server copy, about 100 ms from the browser"></video>
                         </div>
                         <move-timer recorded="159 ms" note="each move, median of the recording"></move-timer>
@@ -63,7 +63,7 @@ export component Compare(nav *router.Nav) {
                     </div>
                     <p style={theme.CompareWhen}>Measured Dec 15, 2026<br />GoVex 9c0f2c0</p>
                 </div>
-                <div class="compare-table" role="region" aria-label="Comparison" tabindex="0">
+                <div style={theme.CompareTable} role="region" aria-label="Comparison" tabindex="0">
                     <table>
                         <thead>
                             <tr>

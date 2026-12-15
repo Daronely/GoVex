@@ -79,3 +79,39 @@ func TestExtendedStyleFieldsAndStates(t *testing.T) {
 		t.Errorf("expected merged Rules[' > p'], got:\n%s", mergedCSS)
 	}
 }
+
+func TestNestedRulesAndNewProperties(t *testing.T) {
+	s := Style{
+		MarginTop:  "-20px",
+		OverflowX:  "auto",
+		Md:         &Style{MarginTop: "-56px", Rules: map[string]*Style{" > div": {PaddingLeft: "0"}}},
+		Rules: map[string]*Style{
+			"::after": {Content: `""`, Height: "5px"},
+			" a": {
+				Color: "var(--link)",
+				Hover: &Style{TextUnderlineOffset: "4px"},
+				Dark:  &Style{Color: "#8fb8ff"},
+				Lg:    &Style{FontSize: "18px"},
+			},
+		},
+	}
+
+	cls, css := s.CompileClass()
+	if cls == "" {
+		t.Fatal("expected non-empty compiled class")
+	}
+	for _, want := range []string{
+		"." + cls + "{overflow-x:auto;margin-top:-20px;}",
+		"." + cls + "::after{height:5px;content:\"\";}",
+		"." + cls + " a{color:var(--link);}",
+		"." + cls + " a:hover{text-underline-offset:4px;}",
+		"body.dark ." + cls + " a{color:#8fb8ff;}",
+		"@media (min-width: 1024px){." + cls + " a{font-size:18px;}}",
+		"@media (min-width: 768px){." + cls + "{margin-top:-56px;}}",
+		"@media (min-width: 768px){." + cls + " > div{padding-left:0;}}",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("CompileClass() missing %q in:\n%s", want, css)
+		}
+	}
+}

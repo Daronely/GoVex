@@ -42,40 +42,68 @@ type Style struct {
 	Left        string
 	ZIndex      string
 	Overflow    string
+	OverflowX   string
+	OverflowY   string
 	BoxSizing   string
 	ObjectFit   string
 	AspectRatio string
 
-	Margin  string
-	Padding string
+	Margin        string
+	MarginTop     string
+	MarginRight   string
+	MarginBottom  string
+	MarginLeft    string
+	Padding       string
+	PaddingTop    string
+	PaddingRight  string
+	PaddingBottom string
+	PaddingLeft   string
 
-	Bg             string
-	Color          string
-	Border         string
-	Radius         string
-	Shadow         string
-	BackdropFilter string
-	Opacity        string
-	Cursor         string
-	UserSelect     string
-	Outline        string
-	Resize         string
-	Appearance     string
-	AccentColor    string
-	Transform      string
-	Transition     string
-	Animation      string
+	Bg                  string
+	Color               string
+	Border              string
+	BorderTop           string
+	BorderRight         string
+	BorderBottom        string
+	BorderLeft          string
+	BorderColor         string
+	BorderCollapse      string
+	Radius              string
+	Shadow              string
+	BackdropFilter      string
+	Opacity             string
+	Content             string
+	Cursor              string
+	PointerEvents       string
+	Visibility          string
+	UserSelect          string
+	Outline             string
+	OutlineOffset       string
+	Resize              string
+	Appearance          string
+	AccentColor         string
+	ListStyle           string
+	Transform           string
+	Transition          string
+	Animation           string
 
-	FontFamily     string
-	FontSize       string
-	FontWeight     string
-	TextAlign      string
-	TextDecoration string
-	WhiteSpace     string
-	TextOverflow   string
-	OverflowWrap   string
-	LineHeight     string
-	LetterSpacing  string
+	FontFamily         string
+	FontSize           string
+	FontWeight         string
+	FontStyle          string
+	FontVariantNumeric string
+	TextAlign          string
+	TextDecoration     string
+	TextUnderlineOffset string
+	TextTransform      string
+	WhiteSpace         string
+	TextOverflow       string
+	OverflowWrap       string
+	WordBreak          string
+	LineHeight         string
+	LetterSpacing      string
+	VerticalAlign      string
+	ClipPath           string
 
 	ContainerType string
 	ContainerName string
@@ -169,26 +197,47 @@ func (s *Style) appendCSS(dst []byte) []byte {
 	writeProp("left", s.Left)
 	writeProp("z-index", s.ZIndex)
 	writeProp("overflow", s.Overflow)
+	writeProp("overflow-x", s.OverflowX)
+	writeProp("overflow-y", s.OverflowY)
 	writeProp("box-sizing", s.BoxSizing)
 	writeProp("object-fit", s.ObjectFit)
 	writeProp("aspect-ratio", s.AspectRatio)
 
 	writeProp("margin", s.Margin)
+	writeProp("margin-top", s.MarginTop)
+	writeProp("margin-right", s.MarginRight)
+	writeProp("margin-bottom", s.MarginBottom)
+	writeProp("margin-left", s.MarginLeft)
 	writeProp("padding", s.Padding)
+	writeProp("padding-top", s.PaddingTop)
+	writeProp("padding-right", s.PaddingRight)
+	writeProp("padding-bottom", s.PaddingBottom)
+	writeProp("padding-left", s.PaddingLeft)
 
 	writeProp("background", s.Bg)
 	writeProp("color", s.Color)
 	writeProp("border", s.Border)
+	writeProp("border-top", s.BorderTop)
+	writeProp("border-right", s.BorderRight)
+	writeProp("border-bottom", s.BorderBottom)
+	writeProp("border-left", s.BorderLeft)
+	writeProp("border-color", s.BorderColor)
+	writeProp("border-collapse", s.BorderCollapse)
 	writeProp("border-radius", s.Radius)
 	writeProp("box-shadow", s.Shadow)
 	writeProp("backdrop-filter", s.BackdropFilter)
 	writeProp("opacity", s.Opacity)
+	writeProp("content", s.Content)
 	writeProp("cursor", s.Cursor)
+	writeProp("pointer-events", s.PointerEvents)
+	writeProp("visibility", s.Visibility)
 	writeProp("user-select", s.UserSelect)
 	writeProp("outline", s.Outline)
+	writeProp("outline-offset", s.OutlineOffset)
 	writeProp("resize", s.Resize)
 	writeProp("appearance", s.Appearance)
 	writeProp("accent-color", s.AccentColor)
+	writeProp("list-style", s.ListStyle)
 	writeProp("transform", s.Transform)
 	writeProp("transition", s.Transition)
 	writeProp("animation", s.Animation)
@@ -196,13 +245,20 @@ func (s *Style) appendCSS(dst []byte) []byte {
 	writeProp("font-family", s.FontFamily)
 	writeProp("font-size", s.FontSize)
 	writeProp("font-weight", s.FontWeight)
+	writeProp("font-style", s.FontStyle)
+	writeProp("font-variant-numeric", s.FontVariantNumeric)
 	writeProp("text-align", s.TextAlign)
 	writeProp("text-decoration", s.TextDecoration)
+	writeProp("text-underline-offset", s.TextUnderlineOffset)
+	writeProp("text-transform", s.TextTransform)
 	writeProp("white-space", s.WhiteSpace)
 	writeProp("text-overflow", s.TextOverflow)
 	writeProp("overflow-wrap", s.OverflowWrap)
+	writeProp("word-break", s.WordBreak)
 	writeProp("line-height", s.LineHeight)
 	writeProp("letter-spacing", s.LetterSpacing)
+	writeProp("vertical-align", s.VerticalAlign)
+	writeProp("clip-path", s.ClipPath)
 	writeProp("container-type", s.ContainerType)
 	writeProp("container-name", s.ContainerName)
 
