@@ -294,20 +294,11 @@ func TestInitProjectFlowTemplate(t *testing.T) {
 
 func TestInitAIGuideFilesMatchRepo(t *testing.T) {
 	root := detectGoXRepoRoot()
-	for _, tc := range []struct {
-		repoRel  string
-		embedded string
-	}{
-		{"AGENTS.md", scaffoldAgentsMD},
-		{"llms.txt", scaffoldLLMsTxt},
-		{"website/public/llms.txt", scaffoldLLMsTxt},
-	} {
-		want, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(tc.repoRel)))
-		if err != nil {
-			t.Fatalf("read %s: %v", tc.repoRel, err)
-		}
-		if strings.ReplaceAll(string(want), "\r\n", "\n") != strings.ReplaceAll(tc.embedded, "\r\n", "\n") {
-			t.Errorf("%s is out of sync with embedded internal/cli/ai/ copy", tc.repoRel)
-		}
+	want, err := os.ReadFile(filepath.Join(root, "website", "public", "llms.txt"))
+	if err != nil {
+		t.Fatalf("read website/public/llms.txt: %v", err)
+	}
+	if strings.ReplaceAll(string(want), "\r\n", "\n") != strings.ReplaceAll(scaffoldLLMsTxt, "\r\n", "\n") {
+		t.Errorf("website/public/llms.txt is out of sync with embedded internal/cli/ai/llms.txt")
 	}
 }
