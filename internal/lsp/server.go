@@ -16,11 +16,12 @@ import (
 
 // Server is a lightweight, zero-dependency GoVex Language Server (LSP over JSON-RPC 2.0 stdio).
 type Server struct {
-	in    *bufio.Reader
-	out   io.Writer
-	mu    sync.Mutex
-	docs  map[string]string // URI -> latest document text
-	gopls *goplsManager
+	in              *bufio.Reader
+	out             io.Writer
+	mu              sync.Mutex
+	docs            map[string]string // URI -> latest document text
+	gopls           *goplsManager
+	watchDynamicReg bool
 }
 
 // NewServer creates a new LSP server reading from in and writing to out.
@@ -71,6 +72,18 @@ func (s *Server) Serve() error {
 func (s *Server) handleMessage(msg rpcMessage) bool {
 	switch msg.Method {
 	case "initialize":
+		var initParams struct {
+			Capabilities struct {
+				Workspace struct {
+					DidChangeWatchedFiles struct {
+						DynamicRegistration bool `json:"dynamicRegistration"`
+					} `json:"didChangeWatchedFiles"`
+				} `json:"workspace"`
+			} `json:"capabilities"`
+		}
+		if json.Unmarshal(msg.Params, &initParams) == nil {
+			s.watchDynamicReg = initParams.Capabilities.Workspace.DidChangeWatchedFiles.DynamicRegistration
+		}
 		s.sendResponse(msg.ID, map[string]any{
 			"capabilities": map[string]any{
 				"textDocumentSync": 1, // Full sync
@@ -86,6 +99,41 @@ func (s *Server) handleMessage(msg rpcMessage) bool {
 				"version": "0.2.0",
 			},
 		})
+
+	case "initialized":
+		if s.watchDynamicReg {
+			s.writeJSON(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      "register-watched-files",
+				"method":  "client/registerCapability",
+				"params": map[string]any{
+					"registrations": []map[string]any{
+						{
+							"id":     "gox-go-watchers",
+							"method": "workspace/didChangeWatchedFiles",
+							"registerOptions": map[string]any{
+								"watchers": []map[string]any{
+									{"globPattern": "**/*.go"},
+									{"globPattern": "**/go.mod"},
+									{"globPattern": "**/go.sum"},
+								},
+							},
+						},
+					},
+				},
+			})
+		}
+
+	case "workspace/didChangeWatchedFiles":
+		var p struct {
+			Changes []fileEvent `json:"changes"`
+		}
+		if json.Unmarshal(msg.Params, &p) == nil && s.gopls != nil && len(p.Changes) > 0 {
+			s.gopls.didChangeWatchedFiles(p.Changes)
+			for uri, text := range s.docs {
+				s.publishDiagnostics(uri, text, false)
+			}
+		}
 
 	case "shutdown":
 		if s.gopls != nil {

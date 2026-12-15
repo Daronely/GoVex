@@ -140,6 +140,53 @@ func (m *goplsManager) closeShadow(goxPath string) {
 	}
 }
 
+type fileEvent struct {
+	URI  string `json:"uri"`
+	Type int    `json:"type"`
+}
+
+func (m *goplsManager) didChangeWatchedFiles(changes []fileEvent) {
+	if len(changes) == 0 {
+		return
+	}
+	m.mu.Lock()
+	clients := make([]*goplsClient, 0, len(m.clients))
+	for _, c := range m.clients {
+		clients = append(clients, c)
+	}
+	m.mu.Unlock()
+
+	for _, c := range clients {
+		c.notify("workspace/didChangeWatchedFiles", map[string]any{
+			"changes": changes,
+		})
+		for _, ch := range changes {
+			if ch.Type == 3 || !strings.HasSuffix(ch.URI, ".go") {
+				continue
+			}
+			p := uriToPath(ch.URI)
+			if p == "" {
+				continue
+			}
+			data, err := os.ReadFile(p)
+			if err != nil {
+				continue
+			}
+			c.notify("textDocument/didOpen", map[string]any{
+				"textDocument": map[string]any{
+					"uri":        ch.URI,
+					"languageId": "go",
+					"version":    1,
+					"text":       string(data),
+				},
+			})
+			c.notify("textDocument/didClose", map[string]any{
+				"textDocument": map[string]any{"uri": ch.URI},
+			})
+		}
+	}
+}
+
 func (m *goplsManager) CloseAll() {
 	m.mu.Lock()
 	defer m.mu.Unlock()

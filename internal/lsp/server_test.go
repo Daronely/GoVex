@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/newoxanamerym/GoVex/internal/diag"
 )
@@ -1533,4 +1534,135 @@ func TestInvalidPositionRequestReturnsResponse(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDidChangeWatchedFilesRefreshesGoplsDefinition(t *testing.T) {
+	if findGopls() == "" {
+		t.Skip("gopls not installed in PATH")
+	}
+
+	tmpDir := t.TempDir()
+	coreDir := filepath.Join(tmpDir, "core")
+	themeDir := filepath.Join(coreDir, "theme")
+	if err := os.MkdirAll(themeDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, "_mod.gox"), []byte("root = \"core/App.gox\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module watchedapp\n\ngo 1.24\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(themeDir, "styles.go"), []byte("package theme\n\nvar Base = \"x\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	appPath := filepath.Join(coreDir, "App.gox")
+	appSrc := "mod main\n\nimport \"watchedapp/core/theme\"\n\nexport component App() {\n\treturn (\n\t\t<div style={theme.DemoSplit} data-b={theme.Base}></div>\n\t)\n}\n"
+	if err := os.WriteFile(appPath, []byte(appSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	appURI := pathToFileURI(appPath)
+
+	pr, pw := io.Pipe()
+	outR, outW := io.Pipe()
+	srv := NewServer(pr, outW)
+	go func() {
+		_ = srv.Serve()
+		_ = outW.Close()
+	}()
+
+	writeRPC := func(msg any) {
+		b, _ := json.Marshal(msg)
+		_, _ = fmt.Fprintf(pw, "Content-Length: %d\r\n\r\n%s", len(b), b)
+	}
+
+	respCh := make(chan map[string]any, 16)
+	outDone := make(chan struct{})
+	go func() {
+		defer close(outDone)
+		br := bufio.NewReader(outR)
+		for {
+			frame, err := readLSPFrame(br)
+			if err != nil {
+				return
+			}
+			var m map[string]any
+			if json.Unmarshal(frame, &m) == nil && m["id"] != nil {
+				respCh <- m
+			}
+		}
+	}()
+
+	waitResp := func(id int) map[string]any {
+		deadline := time.After(8 * time.Second)
+		for {
+			select {
+			case m := <-respCh:
+				if f, ok := m["id"].(float64); ok && int(f) == id {
+					return m
+				}
+			case <-deadline:
+				t.Fatalf("timeout waiting for response id %d", id)
+			}
+		}
+	}
+
+	writeRPC(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{}})
+	waitResp(1)
+	writeRPC(map[string]any{
+		"jsonrpc": "2.0",
+		"method":  "textDocument/didOpen",
+		"params":  map[string]any{"textDocument": map[string]any{"uri": appURI, "text": appSrc}},
+	})
+
+	// Warm up gopls before creating demos.style.go (query theme.Base at char 45)
+	writeRPC(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      2,
+		"method":  "textDocument/definition",
+		"params": map[string]any{
+			"textDocument": map[string]any{"uri": appURI},
+			"position":     map[string]any{"line": 6, "character": 45},
+		},
+	})
+	baseRes, _ := json.Marshal(waitResp(2))
+	if !strings.Contains(string(baseRes), "styles.go") {
+		t.Fatalf("expected definition on theme.Base before didChangeWatchedFiles, got:\n%s", string(baseRes))
+	}
+
+	// Create a new .go file in theme/ and notify via workspace/didChangeWatchedFiles
+	demosStylePath := filepath.Join(themeDir, "demos.style.go")
+	if err := os.WriteFile(demosStylePath, []byte("package theme\n\nvar DemoSplit = \"split\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	demosStyleURI := pathToFileURI(demosStylePath)
+	writeRPC(map[string]any{
+		"jsonrpc": "2.0",
+		"method":  "workspace/didChangeWatchedFiles",
+		"params": map[string]any{
+			"changes": []map[string]any{
+				{"uri": demosStyleURI, "type": 1},
+			},
+		},
+	})
+
+	// Definition on DemoSplit in `<div style={theme.DemoSplit}></div>` (line 6, char 22)
+	writeRPC(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      3,
+		"method":  "textDocument/definition",
+		"params": map[string]any{
+			"textDocument": map[string]any{"uri": appURI},
+			"position":     map[string]any{"line": 6, "character": 22},
+		},
+	})
+	defRes, _ := json.Marshal(waitResp(3))
+	if !strings.Contains(string(defRes), demosStyleURI) {
+		t.Errorf("expected definition on theme.DemoSplit to jump to %s, got:\n%s", demosStyleURI, string(defRes))
+	}
+
+	writeRPC(map[string]any{"jsonrpc": "2.0", "method": "exit"})
+	_ = pw.Close()
+	<-outDone
 }
