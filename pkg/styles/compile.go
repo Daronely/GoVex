@@ -126,6 +126,75 @@ func keyframeStepPercent(sel string) (float64, bool) {
 	return 0, false
 }
 
+const compilePlaceholder = "%CLS%"
+
+func openRule(rules []byte, classOffsets []int, prefix, suffix string) ([]byte, []int, int, int) {
+	mark, offs := len(rules), len(classOffsets)
+	rules = append(rules, prefix...)
+	rules = append(rules, '.')
+	classOffsets = append(classOffsets, len(rules))
+	rules = append(rules, compilePlaceholder...)
+	rules = append(rules, suffix...)
+	rules = append(rules, '{')
+	return rules, classOffsets, mark, offs
+}
+
+func closeRule(rules []byte, classOffsets []int, mark, offs int, sub *Style, end string) ([]byte, []int) {
+	declStart := len(rules)
+	rules = sub.appendCSS(rules)
+	if len(rules) == declStart {
+		return rules[:mark], classOffsets[:offs]
+	}
+	rules = append(rules, end...)
+	return rules, classOffsets
+}
+
+func writeRule(rules []byte, classOffsets []int, prefix, suffix string, sub *Style, end string) ([]byte, []int) {
+	if sub == nil {
+		return rules, classOffsets
+	}
+	var mark, offs int
+	rules, classOffsets, mark, offs = openRule(rules, classOffsets, prefix, suffix)
+	return closeRule(rules, classOffsets, mark, offs, sub, end)
+}
+
+func emitStyle(rules []byte, classOffsets []int, mediaPrefix, selPrefix, suffix string, sub *Style, mediaEnd string, depth int) ([]byte, []int) {
+	if sub == nil || depth > 4 {
+		return rules, classOffsets
+	}
+	rules, classOffsets = writeRule(rules, classOffsets, mediaPrefix+selPrefix, suffix, sub, mediaEnd)
+	rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+":hover", sub.Hover, mediaEnd, depth+1)
+	rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+":focus", sub.Focus, mediaEnd, depth+1)
+	rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+":focus-visible", sub.FocusVisible, mediaEnd, depth+1)
+	rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+":active", sub.Active, mediaEnd, depth+1)
+	rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+":disabled", sub.Disabled, mediaEnd, depth+1)
+	if selPrefix == "" {
+		rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, "body.dark ", suffix, sub.Dark, mediaEnd, depth+1)
+	}
+	if len(sub.Rules) > 0 {
+		var keyScratch [8]string
+		keys := keyScratch[:0]
+		for k := range sub.Rules {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			child := sub.Rules[k]
+			if child == nil || !isSafeSelectorSuffix(k) {
+				continue
+			}
+			rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+k, child, mediaEnd, depth+1)
+		}
+	}
+	if mediaPrefix == "" {
+		rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 640px){", selPrefix, suffix, sub.Sm, "}}\n", depth+1)
+		rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 768px){", selPrefix, suffix, sub.Md, "}}\n", depth+1)
+		rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 1024px){", selPrefix, suffix, sub.Lg, "}}\n", depth+1)
+		rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 1280px){", selPrefix, suffix, sub.Xl, "}}\n", depth+1)
+	}
+	return rules, classOffsets
+}
+
 // CompileClass compiles responsive, pseudo-state, dark-mode, and container rules into
 // a deterministic CSS class name (gx-xxxxxxxx) and stylesheet block.
 // Returns ("", "") when HasRules() is false or no declarations are produced.
@@ -133,7 +202,7 @@ func (s Style) CompileClass() (string, string) {
 	if !s.HasRules() {
 		return "", ""
 	}
-	const ph = "%CLS%"
+	const ph = compilePlaceholder
 	// Typical rule sets fit in these stack buffers, so the hot path only allocates
 	// the returned class name and stylesheet.
 	var rulesScratch [512]byte
@@ -141,87 +210,13 @@ func (s Style) CompileClass() (string, string) {
 	rules := rulesScratch[:0]
 	classOffsets := offsetScratch[:0]
 
-	// openRule writes `<prefix>.%CLS%<suffix>{` and returns the rollback marks.
-	openRule := func(prefix, suffix string) (int, int) {
-		mark, offs := len(rules), len(classOffsets)
-		rules = append(rules, prefix...)
-		rules = append(rules, '.')
-		classOffsets = append(classOffsets, len(rules))
-		rules = append(rules, ph...)
-		rules = append(rules, suffix...)
-		rules = append(rules, '{')
-		return mark, offs
-	}
-	// closeRule appends sub's declarations and the rule's closing text, or rolls
-	// the rule back to mark when sub produces no declarations.
-	closeRule := func(mark, offs int, sub *Style, end string) {
-		declStart := len(rules)
-		rules = sub.appendCSS(rules)
-		if len(rules) == declStart {
-			rules, classOffsets = rules[:mark], classOffsets[:offs]
-			return
-		}
-		rules = append(rules, end...)
-	}
-	writeRule := func(prefix, suffix string, sub *Style, end string) {
-		if sub == nil {
-			return
-		}
-		mark, offs := openRule(prefix, suffix)
-		closeRule(mark, offs, sub, end)
-	}
-
-	var emitStyle func(mediaPrefix, selPrefix, suffix string, sub *Style, mediaEnd string, depth int)
-	emitStyle = func(mediaPrefix, selPrefix, suffix string, sub *Style, mediaEnd string, depth int) {
-		if sub == nil || depth > 4 {
-			return
-		}
-		writeRule(mediaPrefix+selPrefix, suffix, sub, mediaEnd)
-		emitStyle(mediaPrefix, selPrefix, suffix+":hover", sub.Hover, mediaEnd, depth+1)
-		emitStyle(mediaPrefix, selPrefix, suffix+":focus", sub.Focus, mediaEnd, depth+1)
-		emitStyle(
-			mediaPrefix,
-			selPrefix,
-			suffix+":focus-visible",
-			sub.FocusVisible,
-			mediaEnd,
-			depth+1,
-		)
-		emitStyle(mediaPrefix, selPrefix, suffix+":active", sub.Active, mediaEnd, depth+1)
-		emitStyle(mediaPrefix, selPrefix, suffix+":disabled", sub.Disabled, mediaEnd, depth+1)
-		if selPrefix == "" {
-			emitStyle(mediaPrefix, "body.dark ", suffix, sub.Dark, mediaEnd, depth+1)
-		}
-		if len(sub.Rules) > 0 {
-			var keyScratch [8]string
-			keys := keyScratch[:0]
-			for k := range sub.Rules {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
-			for _, k := range keys {
-				child := sub.Rules[k]
-				if child == nil || !isSafeSelectorSuffix(k) {
-					continue
-				}
-				emitStyle(mediaPrefix, selPrefix, suffix+k, child, mediaEnd, depth+1)
-			}
-		}
-		if mediaPrefix == "" {
-			emitStyle("@media (min-width: 640px){", selPrefix, suffix, sub.Sm, "}}\n", depth+1)
-			emitStyle("@media (min-width: 768px){", selPrefix, suffix, sub.Md, "}}\n", depth+1)
-			emitStyle("@media (min-width: 1024px){", selPrefix, suffix, sub.Lg, "}}\n", depth+1)
-			emitStyle("@media (min-width: 1280px){", selPrefix, suffix, sub.Xl, "}}\n", depth+1)
-		}
-	}
-
-	writeRule("", "", &s, "}\n")
-	emitStyle("", "", ":hover", s.Hover, "}\n", 1)
-	emitStyle("", "", ":focus", s.Focus, "}\n", 1)
-	emitStyle("", "", ":focus-visible", s.FocusVisible, "}\n", 1)
-	emitStyle("", "", ":active", s.Active, "}\n", 1)
-	emitStyle("", "", ":disabled", s.Disabled, "}\n", 1)
-	emitStyle("", "body.dark ", "", s.Dark, "}\n", 1)
+	rules, classOffsets = writeRule(rules, classOffsets, "", "", &s, "}\n")
+	rules, classOffsets = emitStyle(rules, classOffsets, "", "", ":hover", s.Hover, "}\n", 1)
+	rules, classOffsets = emitStyle(rules, classOffsets, "", "", ":focus", s.Focus, "}\n", 1)
+	rules, classOffsets = emitStyle(rules, classOffsets, "", "", ":focus-visible", s.FocusVisible, "}\n", 1)
+	rules, classOffsets = emitStyle(rules, classOffsets, "", "", ":active", s.Active, "}\n", 1)
+	rules, classOffsets = emitStyle(rules, classOffsets, "", "", ":disabled", s.Disabled, "}\n", 1)
+	rules, classOffsets = emitStyle(rules, classOffsets, "", "body.dark ", "", s.Dark, "}\n", 1)
 
 	if len(s.Rules) > 0 {
 		var keyScratch [8]string
@@ -235,14 +230,14 @@ func (s Style) CompileClass() (string, string) {
 			if sub == nil || !isSafeSelectorSuffix(k) {
 				continue
 			}
-			emitStyle("", "", k, sub, "}\n", 1)
+			rules, classOffsets = emitStyle(rules, classOffsets, "", "", k, sub, "}\n", 1)
 		}
 	}
 
-	emitStyle("@media (min-width: 640px){", "", "", s.Sm, "}}\n", 1)
-	emitStyle("@media (min-width: 768px){", "", "", s.Md, "}}\n", 1)
-	emitStyle("@media (min-width: 1024px){", "", "", s.Lg, "}}\n", 1)
-	emitStyle("@media (min-width: 1280px){", "", "", s.Xl, "}}\n", 1)
+	rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 640px){", "", "", s.Sm, "}}\n", 1)
+	rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 768px){", "", "", s.Md, "}}\n", 1)
+	rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 1024px){", "", "", s.Lg, "}}\n", 1)
+	rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 1280px){", "", "", s.Xl, "}}\n", 1)
 
 	if len(s.Container) > 0 {
 		var keyScratch [8]string
@@ -264,12 +259,13 @@ func (s Style) CompileClass() (string, string) {
 				rules = rules[:mark]
 				continue
 			}
-			_, offs := openRule("{", "")
-			closeRule(mark, offs, sub, "}}\n")
+			var offs int
+			rules, classOffsets, _, offs = openRule(rules, classOffsets, "{", "")
+			rules, classOffsets = closeRule(rules, classOffsets, mark, offs, sub, "}}\n")
 		}
 	}
 
-	writeRule("@media (prefers-reduced-motion: reduce){", "", s.ReducedMotion, "}}\n")
+	rules, classOffsets = writeRule(rules, classOffsets, "@media (prefers-reduced-motion: reduce){", "", s.ReducedMotion, "}}\n")
 
 	if len(rules) == 0 {
 		return "", ""
