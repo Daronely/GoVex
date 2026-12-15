@@ -136,6 +136,46 @@ func TestLoadDoesNotFallBackOnNonNotExistError(t *testing.T) {
 	}
 }
 
+func TestValidatePathsWarnsOnOverlappingAliases(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "core", "pages"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := "map {\n\tpages -> \"./core/pages/\"\n\tcss -> \"./core/\"\n}\n"
+	mf, err := ParseWithName(FileName, src)
+	if err != nil {
+		t.Fatalf("unexpected parse errors: %v", err)
+	}
+	mf.RootDir = dir
+	pathDiags := mf.ValidatePaths()
+	if len(pathDiags) != 1 || pathDiags.HasErrors() || pathDiags[0].Code != "W023" {
+		t.Fatalf("expected single W023 warning, got %+v", pathDiags)
+	}
+}
+
+func TestResolveSubdirAllowedUnlessConfiguredModule(t *testing.T) {
+	mf, err := ParseWithName(FileName, "map {\n\ttheme -> \"./core/theme/\"\n\tpages -> \"./core/pages/\"\n\tnested -> \"./core/theme/css/\"\n}\n")
+	if err != nil {
+		t.Fatalf("unexpected parse errors: %v", err)
+	}
+	mf.RootDir = "/proj"
+
+	got, err := mf.Resolve("theme/icons")
+	if err != nil {
+		t.Fatalf("expected non-module subdir theme/icons to resolve, got %v", err)
+	}
+	if got != filepath.Join("/proj", "core", "theme", "icons") {
+		t.Fatalf("got %q", got)
+	}
+
+	if _, err := mf.Resolve("theme/css"); err == nil || !strings.Contains(err.Error(), `module "nested"`) {
+		t.Fatalf("expected subdir targeting configured module to fail, got %v", err)
+	}
+	if _, err := mf.Resolve("theme/../pages"); err == nil {
+		t.Fatalf("expected parent traversal out of alias to fail")
+	}
+}
+
 func TestParseRejectsUnterminatedBlockComment(t *testing.T) {
 	for _, src := range []string{
 		"/* only a comment",

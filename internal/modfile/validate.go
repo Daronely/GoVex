@@ -99,6 +99,11 @@ func (m *ModFile) ValidatePaths() diag.List {
 	}
 
 	seenTargets := make(map[string]string) // clean abs target -> first alias
+	type validDirEntry struct {
+		entry   Entry
+		absPath string
+	}
+	var dirEntries []validDirEntry
 
 	for _, e := range m.Entries {
 		// E021: Absolute path forbidden
@@ -130,7 +135,8 @@ func (m *ModFile) ValidatePaths() diag.List {
 		}
 
 		// E020: Target must exist
-		if _, statErr := os.Stat(joined); statErr != nil {
+		info, statErr := os.Stat(joined)
+		if statErr != nil {
 			out = append(out, diag.Diagnostic{
 				File:     m.FileName,
 				Line:     e.Line,
@@ -159,10 +165,53 @@ func (m *ModFile) ValidatePaths() diag.List {
 			})
 		} else {
 			seenTargets[joined] = e.Alias
+			if info.IsDir() {
+				dirEntries = append(dirEntries, validDirEntry{entry: e, absPath: joined})
+			}
+		}
+	}
+
+	// W023: Warn when a directory alias is an ancestor of another configured alias.
+	for i := range dirEntries {
+		for j := range dirEntries {
+			if i == j {
+				continue
+			}
+			parent, child := dirEntries[i], dirEntries[j]
+			if isNestedSubdir(parent.absPath, child.absPath) {
+				out = append(out, diag.Diagnostic{
+					File:     m.FileName,
+					Line:     parent.entry.Line,
+					Col:      parent.entry.TargetCol,
+					Code:     "W023",
+					Severity: diag.Warning,
+					Message: fmt.Sprintf(
+						"alias %q (%s) encloses %q (%s)",
+						parent.entry.Alias,
+						parent.entry.Target,
+						child.entry.Alias,
+						child.entry.Target,
+					),
+					Hints: []string{
+						fmt.Sprintf("point %q to a disjoint directory or avoid importing %q through %q", parent.entry.Alias, child.entry.Alias, parent.entry.Alias),
+					},
+				})
+			}
 		}
 	}
 
 	return out
+}
+
+func isNestedSubdir(parentAbs, childAbs string) bool {
+	if parentAbs == childAbs {
+		return false
+	}
+	rel, err := filepath.Rel(parentAbs, childAbs)
+	if err != nil || rel == "." || rel == ".." {
+		return false
+	}
+	return !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func suggestNonReserved(alias string) string {
