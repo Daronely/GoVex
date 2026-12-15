@@ -29,7 +29,12 @@ var (
 		Transition:     "background-color 0.12s, border-color 0.12s",
 		Hover:          &styles.Style{Bg: "var(--blue-hover)", BorderColor: "var(--blue-hover)"},
 		Active:         &styles.Style{Bg: "var(--blue-press)", BorderColor: "var(--blue-press)"},
-		Disabled:       &styles.Style{Bg: "var(--soft)", BorderColor: "var(--rule)", Color: "var(--mute)", Cursor: "not-allowed"},
+		Disabled: &styles.Style{
+			Bg:          "var(--soft)",
+			BorderColor: "var(--rule)",
+			Color:       "var(--mute)",
+			Cursor:      "not-allowed",
+		},
 		Rules: map[string]*styles.Style{
 			"[data-gox-pending]": {Opacity: "0.7", Transition: "opacity 0.1s 0.15s"},
 		},
@@ -41,7 +46,11 @@ var (
 		Color:       "var(--ink)",
 		Hover:       &styles.Style{BorderColor: "var(--ink)", Bg: "var(--soft)"},
 		Rules: map[string]*styles.Style{
-			`[aria-pressed="true"]`: {Bg: "var(--pick)", BorderColor: "var(--link)", Color: "var(--link)"},
+			`[aria-pressed="true"]`: {
+				Bg:          "var(--pick)",
+				BorderColor: "var(--link)",
+				Color:       "var(--link)",
+			},
 		},
 	})
 

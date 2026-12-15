@@ -165,12 +165,12 @@ var (
 				FontWeight: "400",
 				Color:      "var(--mute)",
 				Lg: &styles.Style{
-					Display:      "table-cell",
-					Padding:      "24px 0 24px 0",
-					Color:        "var(--ink)",
-					FontWeight:   "500",
-					FontSize:     "inherit",
-					LineHeight:   "inherit",
+					Display:    "table-cell",
+					Padding:    "24px 0 24px 0",
+					Color:      "var(--ink)",
+					FontWeight: "500",
+					FontSize:   "inherit",
+					LineHeight: "inherit",
 				},
 			},
 			" tbody th": {
@@ -236,7 +236,7 @@ var (
 		Md:                  &styles.Style{GridTemplateColumns: "repeat(2, minmax(0, 1fr))"},
 		Lg:                  &styles.Style{GridTemplateColumns: "2fr 1fr 1fr"},
 		Rules: map[string]*styles.Style{
-			" .card-board":      {Lg: &styles.Style{Display: "block"}},
+			" .card-board":       {Lg: &styles.Style{Display: "block"}},
 			" .card-board + .px": {Lg: &styles.Style{Display: "none"}},
 		},
 	}

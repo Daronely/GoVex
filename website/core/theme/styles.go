@@ -139,9 +139,9 @@ var (
 			Md:                  &styles.Style{GridTemplateColumns: "repeat(2, minmax(0, 1fr))"},
 			Lg:                  &styles.Style{GridTemplateColumns: "repeat(3, minmax(0, 1fr))", Gap: "48px 25px"},
 			Rules: map[string]*styles.Style{
-				`[data-all="true"] > :nth-child(1)`:  {Lg: &styles.Style{GridColumn: "span 2"}},
-				`[data-all="true"] > :nth-child(7)`:  {Lg: &styles.Style{GridColumn: "span 2"}},
-				`[data-all="true"] .card-board`:      {Lg: &styles.Style{Display: "block"}},
+				`[data-all="true"] > :nth-child(1)`:   {Lg: &styles.Style{GridColumn: "span 2"}},
+				`[data-all="true"] > :nth-child(7)`:   {Lg: &styles.Style{GridColumn: "span 2"}},
+				`[data-all="true"] .card-board`:       {Lg: &styles.Style{Display: "block"}},
 				`[data-all="true"] .card-board + .px`: {Lg: &styles.Style{Display: "none"}},
 			},
 		},

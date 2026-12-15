@@ -40,11 +40,11 @@ var (
 				LetterSpacing: "-0.02em",
 			},
 			" h2 code": {
-				MarginLeft: "auto",
-				FontFamily: "var(--mono)",
-				FontWeight: "400",
-				FontSize:   "14px",
-				LineHeight: "24px",
+				MarginLeft:    "auto",
+				FontFamily:    "var(--mono)",
+				FontWeight:    "400",
+				FontSize:      "14px",
+				LineHeight:    "24px",
 				LetterSpacing: "0",
 			},
 			" h2 small": {
@@ -203,8 +203,8 @@ var (
 				FontSize:   "16px",
 				LineHeight: "24px",
 			},
-			" .mark":            {Bg: "color-mix(in srgb, var(--sun) 14%, transparent)"},
-			" tr > :first-child": {PaddingLeft: "0"},
+			" .mark":              {Bg: "color-mix(in srgb, var(--sun) 14%, transparent)"},
+			" tr > :first-child":  {PaddingLeft: "0"},
 			" td.mark:not(.text)": {FontWeight: "600"},
 			" .sr": {
 				Position: "absolute",
