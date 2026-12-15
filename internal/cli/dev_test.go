@@ -184,3 +184,17 @@ func TestDevProxyHandlerServesOverlayOnQueuedRebuildError(t *testing.T) {
 		t.Fatalf("expected error overlay body, got %q", rec.Body.String())
 	}
 }
+
+func TestNewDevBuilderSetsClientJS(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/test\ngo 1.24\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b, err := newDevBuilder(DevOptions{ProjectDir: dir, ClientJS: true})
+	if err != nil {
+		t.Fatalf("newDevBuilder failed: %v", err)
+	}
+	if !b.ClientJS {
+		t.Fatalf("expected Builder.ClientJS to be true")
+	}
+}

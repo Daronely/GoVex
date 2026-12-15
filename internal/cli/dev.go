@@ -28,6 +28,16 @@ type DevOptions struct {
 	ProjectDir   string
 	Port         int
 	InternalPort int
+	ClientJS     bool
+}
+
+func newDevBuilder(opts DevOptions) (*Builder, error) {
+	builder, err := NewBuilder(opts.ProjectDir)
+	if err != nil {
+		return nil, err
+	}
+	builder.ClientJS = opts.ClientJS
+	return builder, nil
 }
 
 // RunDev starts the GoVex development workflow:
@@ -42,7 +52,7 @@ func RunDev(opts DevOptions) error {
 		opts.InternalPort = opts.Port + 1
 	}
 
-	builder, err := NewBuilder(opts.ProjectDir)
+	builder, err := newDevBuilder(opts)
 	if err != nil {
 		return err
 	}
@@ -266,6 +276,9 @@ func (r *devRunner) rebuildAndSwap() error {
 		BoldGreen("✓ Ready"),
 		Dim(fmt.Sprintf("(Vex: %d compiled / %d cached in %dms, Go: %dms)",
 			stats.GoxCompiled, stats.GoxSkipped, stats.VexTime.Milliseconds(), stats.GoBuildTime.Milliseconds())))
+	if len(stats.Client) > 0 {
+		PrintClientJS(os.Stdout, stats.Client)
+	}
 	return nil
 }
 

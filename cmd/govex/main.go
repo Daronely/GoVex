@@ -48,24 +48,12 @@ func run(args []string) int {
 		}
 
 	case "dev":
-		dir := "."
-		port := 3000
-		for i := 1; i < len(args); i++ {
-			switch args[i] {
-			case "--port", "-p":
-				if i+1 < len(args) {
-					if p, err := strconv.Atoi(args[i+1]); err == nil {
-						port = p
-					}
-					i++
-				}
-			default:
-				if dir == "." {
-					dir = args[i]
-				}
-			}
+		dir, port, clientJS, err := parseDevArgs(args[1:])
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "govex dev error: %v\n", err)
+			return 1
 		}
-		if err := cli.RunDev(cli.DevOptions{ProjectDir: dir, Port: port}); err != nil {
+		if err := cli.RunDev(cli.DevOptions{ProjectDir: dir, Port: port, ClientJS: clientJS}); err != nil {
 			fmt.Fprintf(os.Stderr, "govex dev error: %v\n", err)
 			return 1
 		}
@@ -156,7 +144,7 @@ func printUsage() {
 
 Usage:
   govex init [dir] [--template app|minimal|flow] [--force] Scaffold a new GoVex starter project
-  govex dev [dir] [--port 3000]                    Start dev server with live reload & zero-downtime proxy
+  govex dev [dir] [--port 3000] [--client-js]      Start dev server with live reload & zero-downtime proxy
   govex check [dir]                                Check project sources without building a binary
   govex doctor [dir]                               Diagnose local environment and project setup
   govex build [dir] [-o <binary>] [--port 3000] [--client-js] Compile .gox files with Vex and build a single native binary
@@ -267,6 +255,42 @@ func runInit(args []string) error {
 	}
 	fmt.Println("    govex check\n    govex build")
 	return nil
+}
+
+func parseDevArgs(args []string) (dir string, port int, clientJS bool, err error) {
+	dir = "."
+	port = 3000
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--client-js":
+			clientJS = true
+		case arg == "--port" || arg == "-p":
+			if i+1 >= len(args) {
+				return "", 0, false, fmt.Errorf("missing value for %s", arg)
+			}
+			p, convErr := strconv.Atoi(args[i+1])
+			if convErr != nil || p <= 0 || p > 65535 {
+				return "", 0, false, fmt.Errorf("invalid port %q", args[i+1])
+			}
+			port = p
+			i++
+		case strings.HasPrefix(arg, "--port=") || strings.HasPrefix(arg, "-p="):
+			val := strings.SplitN(arg, "=", 2)[1]
+			p, convErr := strconv.Atoi(val)
+			if convErr != nil || p <= 0 || p > 65535 {
+				return "", 0, false, fmt.Errorf("invalid port %q", val)
+			}
+			port = p
+		case strings.HasPrefix(arg, "-"):
+			return "", 0, false, fmt.Errorf("unknown flag %q", arg)
+		default:
+			if dir == "." {
+				dir = arg
+			}
+		}
+	}
+	return dir, port, clientJS, nil
 }
 
 func runCheck(args []string) error {
