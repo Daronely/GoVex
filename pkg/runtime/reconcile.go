@@ -121,6 +121,22 @@ func (c *Context) RenderChildProps(w io.Writer, key, propsSig string, factory fu
 	return c.renderClientChild(w, name, scope, comp, *props)
 }
 
+// RenderChildOnServer is RenderChild for an instance that stays on the server even when
+// the component also runs in the browser, as `<Comp server />` asks.
+func (c *Context) RenderChildOnServer(w io.Writer, key, propsSig string, factory func() Component) error {
+	if c == nil {
+		return factory().Render(w)
+	}
+	c.mu.Lock()
+	scope := c.childKeyLocked(key)
+	c.mu.Unlock()
+	comp := c.MountChild(key, propsSig, factory)
+	if comp == nil {
+		return nil
+	}
+	return c.Scoped(scope, comp).Render(w)
+}
+
 // Scoped wraps comp so that it renders with scope as its absolute component scope, wherever in the
 // tree Render is eventually called (for example from a layout's outlet).
 func (c *Context) Scoped(scope string, comp Component) Component {
