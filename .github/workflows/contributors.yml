@@ -78,7 +78,7 @@ jobs:
           git checkout -B chore/update-contributors
           git add CONTRIBUTORS.md
           git commit -m "chore: update CONTRIBUTORS.md"
-          git push --force-with-lease origin chore/update-contributors
+          git push --force origin chore/update-contributors
           if ! gh pr view chore/update-contributors >/dev/null 2>&1; then
             gh pr create \
               --title "chore: update CONTRIBUTORS.md" \

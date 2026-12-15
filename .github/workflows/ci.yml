@@ -112,6 +112,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Guard private directory and gitignore rule
         if: runner.os == 'Linux'
@@ -124,8 +126,6 @@ jobs:
             echo "Error: private/ must remain ignored in .gitignore."
             exit 1
           fi
-        with:
-          fetch-depth: 0
 
       - name: Check VERSION for new release
         id: check
