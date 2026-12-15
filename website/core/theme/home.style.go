@@ -69,16 +69,25 @@ var (
 		Display:             "grid",
 		GridTemplateColumns: "minmax(0, 1fr)",
 		Lg:                  &styles.Style{GridTemplateColumns: "412px minmax(0, 1fr)"},
+		Border:              "none",
 	}
-	DemoApp = styles.Style{Padding: "24px 20px", Md: &styles.Style{Padding: "32px 36px"}}
+	DemoApp = styles.Style{
+		Padding: "24px 20px",
+		Md:      &styles.Style{Padding: "32px 36px"},
+	}
 
 	Panel = styles.Style{
 		Overflow: "hidden",
-		Border:   "2px solid var(--navy)",
+		Border:   "1px solid var(--rule)",
 		Radius:   "14px",
 		Bg:       "var(--bg)",
 		Rules: map[string]*styles.Style{
-			" wire-log":           {Display: "block", MinHeight: "41px", BorderTop: "1px solid var(--rule)", Bg: "var(--soft)"},
+			" wire-log": {
+				Display:   "block",
+				MinHeight: "41px",
+				BorderTop: "1px solid var(--rule)",
+				Bg:        "var(--soft)",
+			},
 			` wire-log[rows="2"]`: {MinHeight: "82px"},
 		},
 	}
