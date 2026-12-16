@@ -1,7 +1,7 @@
 # AGENTS.md
 
 This is a GoVex project: `.gox` files (Go + HTML-like JSX) compiled by `govex` into plain Go and built into one binary.
-The full framework reference for AI assistants is `llms.txt` (included in this project, or at https://govex-website.onrender.com/llms.txt). Read it before writing `.gox` code.
+The full framework reference for AI assistants is https://govex-website.onrender.com/llms.txt. Read it before writing `.gox` code.
 
 ## Workflow
 

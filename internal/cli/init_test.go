@@ -29,7 +29,6 @@ func TestInitProjectAppTemplate(t *testing.T) {
 		"core/pages/About.gox",
 		"core/pages/NotFound.gox",
 		"AGENTS.md",
-		"llms.txt",
 	}
 	if len(res.Files) != len(expectedFiles) {
 		t.Fatalf("expected %d files, got %d: %v", len(expectedFiles), len(res.Files), res.Files)
@@ -103,7 +102,6 @@ func TestInitProjectMinimalTemplate(t *testing.T) {
 		"core/App.gox",
 		"core/styles/app.css",
 		"AGENTS.md",
-		"llms.txt",
 	}
 	if len(res.Files) != len(expectedFiles) {
 		t.Fatalf("expected %d files, got %d: %v", len(expectedFiles), len(res.Files), res.Files)
@@ -227,7 +225,6 @@ func TestInitProjectFlowTemplate(t *testing.T) {
 		"core/pages/About.gox",
 		"core/pages/NotFound.gox",
 		"AGENTS.md",
-		"llms.txt",
 	}
 	if len(res.Files) != len(expectedFiles) {
 		t.Fatalf("expected %d files, got %d: %v", len(expectedFiles), len(res.Files), res.Files)
@@ -289,16 +286,5 @@ func TestInitProjectFlowTemplate(t *testing.T) {
 	}
 	if _, err := os.Stat(outBin); err != nil {
 		t.Fatalf("expected output binary at %s: %v", outBin, err)
-	}
-}
-
-func TestInitAIGuideFilesMatchRepo(t *testing.T) {
-	root := detectGoXRepoRoot()
-	want, err := os.ReadFile(filepath.Join(root, "website", "public", "llms.txt"))
-	if err != nil {
-		t.Fatalf("read website/public/llms.txt: %v", err)
-	}
-	if strings.ReplaceAll(string(want), "\r\n", "\n") != strings.ReplaceAll(scaffoldLLMsTxt, "\r\n", "\n") {
-		t.Errorf("website/public/llms.txt is out of sync with embedded internal/cli/ai/llms.txt")
 	}
 }
