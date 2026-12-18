@@ -60,7 +60,7 @@ func TestStudioMultiPageRouterEmbeddedBuild(t *testing.T) {
 	}
 
 	// Verify embedded static asset was staged into .gox/_static/favicon.svg
-	if _, err := os.Stat(filepath.Join(b.WorkDir, "_static", "favicon.svg")); err != nil {
+	if _, err := os.Stat(filepath.Join(b.AutoDir, "_static", "favicon.svg")); err != nil {
 		t.Fatalf("expected staged static asset .gox/_static/favicon.svg: %v", err)
 	}
 	if _, err := os.Stat(outBin); err != nil {
@@ -164,7 +164,7 @@ func TestFlowCartExampleEmbeddedBuild(t *testing.T) {
 	if stats.GoxCompiled != 5 {
 		t.Fatalf("expected 5 compiled .gox files in flowcart example, got %d", stats.GoxCompiled)
 	}
-	if _, err := os.Stat(filepath.Join(b.WorkDir, "_static", "favicon.svg")); err != nil {
+	if _, err := os.Stat(filepath.Join(b.AutoDir, "_static", "favicon.svg")); err != nil {
 		t.Fatalf("expected staged static asset .gox/_static/favicon.svg: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(b.WorkDir, "_sdk", "pkg", "flow", "flow.go")); err != nil {

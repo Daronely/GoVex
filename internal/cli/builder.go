@@ -44,12 +44,21 @@ type BuildStats struct {
 type Builder struct {
 	ProjectDir       string
 	WorkDir          string // Hidden `.gox/` workspace directory
+	AutoDir          string // Hidden `.gox/_auto/` module directory for auto-generated main.go
 	GenDir           string // Where Vex writes generated `*_gox.go` files
 	HasCustomMain    bool   // True if the user provides their own root `main.go`
 	ForceEmbeddedSDK bool   // Forces extracting the embedded runtime SDK into `.gox/_sdk/`
 	DefaultPort      int    // Default fallback port in generated main.go when PORT is unset (defaults to 3000)
 	ClientJS         bool   // Runs components in the browser where possible
 	sources          map[string]*goxSource
+}
+
+// BuildDir returns the Go module directory where `go build`, `go test`, and `gopls` run.
+func (b *Builder) BuildDir() string {
+	if b.HasCustomMain {
+		return b.ProjectDir
+	}
+	return b.AutoDir
 }
 
 func (b *Builder) defaultPortStr() string {
@@ -60,25 +69,28 @@ func (b *Builder) defaultPortStr() string {
 }
 
 // NewBuilder creates a Builder rooted at projectDir.
-// If the project has no root `main.go`, all generated files live strictly inside `.gox/`
-// (`.gox/gen/`, `.gox/main.go`, `.gox/go.mod`) so the project root stays completely clean.
+// All generated files always live inside `.gox/` so the project root stays clean:
+// - without a root `main.go`: `.gox/_auto/{go.mod,main.go,gen/,_static/}`
+// - with a root `main.go`: `.gox/gen/` (part of the root Go module)
 func NewBuilder(projectDir string) (*Builder, error) {
 	abs, err := filepath.Abs(projectDir)
 	if err != nil {
 		return nil, err
 	}
 	workDir := filepath.Join(abs, ".gox")
+	autoDir := filepath.Join(workDir, "_auto")
 	_, mainErr := os.Stat(filepath.Join(abs, "main.go"))
 	hasCustomMain := mainErr == nil
 
-	genDir := filepath.Join(workDir, "gen")
+	genDir := filepath.Join(autoDir, "gen")
 	if hasCustomMain {
-		genDir = filepath.Join(abs, "gen")
+		genDir = filepath.Join(workDir, "gen")
 	}
 
 	return &Builder{
 		ProjectDir:    abs,
 		WorkDir:       workDir,
+		AutoDir:       autoDir,
 		GenDir:        genDir,
 		HasCustomMain: hasCustomMain,
 		DefaultPort:   3000,
@@ -378,7 +390,7 @@ func (b *Builder) walkGox(visit func(string, vex.Options) error) error {
 	}
 	genMod := "__gox_internal__"
 	if b.HasCustomMain && userMod != "" {
-		genMod = userMod
+		genMod = userMod + "/.gox"
 	}
 
 	var allowedDirs []string
@@ -774,14 +786,13 @@ func (b *Builder) Build(outputBin string, devMode bool) (BuildStats, error) {
 	stats.GoxSkipped = skipped
 	stats.VexTime = vexDur
 
-	buildDir := b.ProjectDir
+	buildDir := b.BuildDir()
 	if !b.HasCustomMain {
 		if err := b.ensureAutoMain(); err != nil {
 			return stats, err
 		}
-		buildDir = b.WorkDir
-	} else if b.projectGoImportsSDK() {
-		// Custom mains skip ensureAutoMain but still need the root SDK workspace.
+	} else {
+		// Custom mains skip ensureAutoMain but still clean legacy `.gox/go.mod` and ensure root SDK workspace.
 		if err := b.EnsureGoMod(); err != nil {
 			return stats, err
 		}
@@ -869,11 +880,25 @@ func (b *Builder) findRootGox() (string, error) {
 
 const sdkMinGoVersion = "1.22"
 
-// EnsureGoMod creates `.gox/` and writes `.gox/go.mod` (inheriting any optional root `go.mod` & `go.sum`).
+// cleanLegacyWorkDir removes pre-migration `.gox/go.mod`, `.gox/go.sum`, `.gox/main.go`,
+// and `.gox/_static/` so `.gox/` never acts as a nested Go module for `.gox/gen/`.
+func (b *Builder) cleanLegacyWorkDir() {
+	for _, name := range []string{"go.mod", "go.sum", "main.go"} {
+		_ = os.Remove(filepath.Join(b.WorkDir, name))
+	}
+	_ = os.RemoveAll(filepath.Join(b.WorkDir, "_static"))
+	if !b.HasCustomMain {
+		_ = os.RemoveAll(filepath.Join(b.WorkDir, "gen"))
+	}
+}
+
+// EnsureGoMod creates `.gox/` and writes `.gox/_auto/go.mod` (when using auto-main)
+// plus any root `go.work` needed by custom-main or plain Go packages.
 func (b *Builder) EnsureGoMod() error {
 	if err := os.MkdirAll(b.WorkDir, 0o755); err != nil {
 		return err
 	}
+	b.cleanLegacyWorkDir()
 
 	goxRepoRoot := detectGoXRepoRoot()
 	goVer := sdkMinGoVersion
@@ -888,6 +913,14 @@ func (b *Builder) EnsureGoMod() error {
 		}
 	}
 
+	if b.HasCustomMain {
+		return b.ensureProjectWorkspace(userModErr == nil, userModName, extraDirectives, goVer)
+	}
+
+	if err := os.MkdirAll(b.AutoDir, 0o755); err != nil {
+		return err
+	}
+
 	var goModBuf strings.Builder
 	fmt.Fprintf(&goModBuf, "module __gox_internal__\n\ngo %s\n\n", goVer)
 	fmt.Fprintf(&goModBuf, "require github.com/newoxanamerym/GoVex v0.0.0-00010101000000-000000000000\n")
@@ -899,13 +932,13 @@ func (b *Builder) EnsureGoMod() error {
 		if err := b.extractEmbeddedSDK(); err != nil {
 			return fmt.Errorf("extract embedded SDK: %w", err)
 		}
-		fmt.Fprintf(&goModBuf, "replace github.com/newoxanamerym/GoVex => ./_sdk\n")
+		fmt.Fprintf(&goModBuf, "replace github.com/newoxanamerym/GoVex => ../_sdk\n")
 	}
 	if err := b.extractGovexModule(sdkTargetForGovex, goVer); err != nil {
 		return fmt.Errorf("extract govex alias module: %w", err)
 	}
 	fmt.Fprintf(&goModBuf, "require govex v0.0.0-00010101000000-000000000000\n")
-	fmt.Fprintf(&goModBuf, "replace govex => ./_govex\n")
+	fmt.Fprintf(&goModBuf, "replace govex => ../_govex\n")
 
 	// If the user has an optional root `go.mod` (for local Go packages or third-party deps),
 	// inherit its module path, requires, replaces, and go.sum automatically.
@@ -920,7 +953,7 @@ func (b *Builder) EnsureGoMod() error {
 			goModBuf.WriteString("\n")
 		}
 		if sumBytes, err := os.ReadFile(filepath.Join(b.ProjectDir, "go.sum")); err == nil {
-			_ = writeIfChanged(filepath.Join(b.WorkDir, "go.sum"), sumBytes)
+			_ = writeIfChanged(filepath.Join(b.AutoDir, "go.sum"), sumBytes)
 		}
 	}
 
@@ -949,7 +982,7 @@ func (b *Builder) EnsureGoMod() error {
 		}
 	}
 
-	goModPath := filepath.Join(b.WorkDir, "go.mod")
+	goModPath := filepath.Join(b.AutoDir, "go.mod")
 	if err := writeIfChanged(goModPath, []byte(goModBuf.String())); err != nil {
 		return err
 	}
@@ -1064,7 +1097,7 @@ func (b *Builder) ensureProjectWorkspace(hasRootGoMod bool, userModName, extraDi
 	if !hasRootGoMod || userModName == "github.com/newoxanamerym/GoVex" || strings.Contains(extraDirectives, "github.com/newoxanamerym/GoVex") {
 		return nil
 	}
-	if !b.projectGoImportsSDK() {
+	if !b.HasCustomMain && !b.projectGoImportsSDK() {
 		return nil
 	}
 	if err := b.extractEmbeddedSDK(); err != nil {
@@ -1222,7 +1255,7 @@ func main() {
 }
 `, astFile.Module, appTitle, b.defaultPortStr())
 
-	mainPath := filepath.Join(b.WorkDir, "main.go")
+	mainPath := filepath.Join(b.AutoDir, "main.go")
 	return writeIfChanged(mainPath, []byte(mainContent))
 }
 
@@ -1241,7 +1274,7 @@ func (b *Builder) ensureRouterAutoMain(astFile *parser.File) error {
 		}
 		hasStatic = copied
 	} else {
-		_ = os.RemoveAll(filepath.Join(b.WorkDir, "_static"))
+		_ = os.RemoveAll(filepath.Join(b.AutoDir, "_static"))
 	}
 
 	defaultTitle := filepath.Base(b.ProjectDir)
@@ -1311,7 +1344,7 @@ import (
 }
 `, extraImports, astFile.Module, embedDecl, configApply, cfgWire, staticWire, b.defaultPortStr())
 
-	mainPath := filepath.Join(b.WorkDir, "main.go")
+	mainPath := filepath.Join(b.AutoDir, "main.go")
 	return writeIfChanged(mainPath, []byte(mainContent))
 }
 
@@ -1323,7 +1356,7 @@ func (b *Builder) syncStaticAssets(srcDir string) (bool, error) {
 	if !info.IsDir() {
 		return false, fmt.Errorf("app.static path %q is not a directory", srcDir)
 	}
-	destRoot := filepath.Join(b.WorkDir, "_static")
+	destRoot := filepath.Join(b.AutoDir, "_static")
 	if err := os.RemoveAll(destRoot); err != nil {
 		return false, err
 	}
