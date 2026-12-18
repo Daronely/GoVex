@@ -115,8 +115,41 @@ func (p *parser) parseAttr() (Attr, error) {
 	return Attr{}, p.errf("expected '\"' or '{' for attribute %q value", name)
 }
 
+func (p *parser) parseRawTextChildren(el *ElementNode, closingTag string) ([]Node, error) {
+	textStart := p.pos
+	textLine := p.line
+	endPrefix := "</" + closingTag
+	for !p.eof() {
+		if strings.HasPrefix(p.src[p.pos:], endPrefix) {
+			afterPrefix := p.pos + len(endPrefix)
+			// Only treat as closing tag when followed by whitespace or '>'.
+			if afterPrefix < len(p.src) && (p.src[afterPrefix] == '>' || unicode.IsSpace(rune(p.src[afterPrefix]))) {
+				textEnd := p.pos
+				el.Close = p.pos
+				for p.pos < afterPrefix {
+					p.advance()
+				}
+				p.skipWhitespaceAndComments()
+				if !p.consume('>') {
+					return nil, p.errf("expected '>' after '</%s'", closingTag)
+				}
+				raw := p.src[textStart:textEnd]
+				if raw == "" {
+					return nil, nil
+				}
+				return []Node{&TextNode{Text: raw, Line: textLine}}, nil
+			}
+		}
+		p.advance()
+	}
+	return nil, p.errf("unterminated <%s> element, expected </%s>", closingTag, closingTag)
+}
+
 func (p *parser) parseChildren(el *ElementNode) ([]Node, error) {
 	closingTag := el.Tag
+	if closingTag == "style" || closingTag == "script" {
+		return p.parseRawTextChildren(el, closingTag)
+	}
 	var children []Node
 
 	for !p.eof() {

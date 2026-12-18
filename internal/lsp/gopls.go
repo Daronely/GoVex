@@ -98,7 +98,7 @@ func (m *goplsManager) ClientFor(goxFilePath string) (*goplsClient, error) {
 		return nil, err
 	}
 
-	client, err := startGoplsClient(b.BuildDir())
+	client, err := startGoplsClient(b.BuildDir(), b.WorkDir)
 	if err != nil {
 		return nil, err
 	}
@@ -217,14 +217,14 @@ type goplsClient struct {
 	closed    atomic.Bool
 }
 
-func startGoplsClient(workDir string) (*goplsClient, error) {
+func startGoplsClient(goplsDir, workDir string) (*goplsClient, error) {
 	bin := findGopls()
 	if bin == "" {
 		return nil, errors.New("gopls binary not found")
 	}
 
 	cmd := exec.Command(bin, "serve")
-	cmd.Dir = workDir
+	cmd.Dir = goplsDir
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -250,12 +250,12 @@ func startGoplsClient(workDir string) (*goplsClient, error) {
 
 	go c.readLoop(bufio.NewReader(stdout))
 
-	rootURI := pathToFileURI(workDir)
+	rootURI := pathToFileURI(goplsDir)
 	_, err = c.call("initialize", map[string]any{
 		"processId": os.Getpid(),
 		"rootUri":   rootURI,
 		"workspaceFolders": []map[string]any{
-			{"uri": rootURI, "name": filepath.Base(workDir)},
+			{"uri": rootURI, "name": filepath.Base(goplsDir)},
 		},
 		"capabilities": map[string]any{
 			"textDocument": map[string]any{

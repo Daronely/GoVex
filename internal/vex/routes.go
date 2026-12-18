@@ -257,7 +257,11 @@ func writeStaticElement(b *strings.Builder, el *parser.ElementNode) error {
 	for _, ch := range el.Children {
 		switch n := ch.(type) {
 		case *parser.TextNode:
-			b.WriteString(html.EscapeString(n.Text))
+			if el.Tag == "style" || el.Tag == "script" {
+				b.WriteString(strings.ReplaceAll(n.Text, "</"+el.Tag, "<\\/"+el.Tag))
+			} else {
+				b.WriteString(html.EscapeString(n.Text))
+			}
 		case *parser.ElementNode:
 			if err := writeStaticElement(b, n); err != nil {
 				return err

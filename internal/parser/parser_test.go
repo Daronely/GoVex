@@ -691,3 +691,30 @@ export component App() {
 		t.Fatalf("unexpected DerivedDecl: %+v", d)
 	}
 }
+
+func TestParseAppHeadRawStyleAndScript(t *testing.T) {
+	src := `mod __app__
+
+app {
+	head(
+		<style>body > div { margin: 0; font-family: "Inter"; }</style>
+		<script>if (1 < 2) { console.log("ok"); }</script>
+	)
+}
+`
+	f, err := Parse(src)
+	if err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	if f.App == nil || len(f.App.Head) != 2 {
+		t.Fatalf("expected 2 head elements, got %+v", f.App)
+	}
+	styleText, ok := f.App.Head[0].Children[0].(*TextNode)
+	if !ok || styleText.Text != `body > div { margin: 0; font-family: "Inter"; }` {
+		t.Fatalf("unexpected style text node: %+v", f.App.Head[0].Children)
+	}
+	scriptText, ok := f.App.Head[1].Children[0].(*TextNode)
+	if !ok || scriptText.Text != `if (1 < 2) { console.log("ok"); }` {
+		t.Fatalf("unexpected script text node: %+v", f.App.Head[1].Children)
+	}
+}

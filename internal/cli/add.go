@@ -802,7 +802,7 @@ func cloneGitSubpath(gitURL, version, subpath, destDir string) (resolvedVer, com
 	defer os.RemoveAll(cloneDir)
 
 	args := []string{"clone", "--depth", "1"}
-	if version != "" && version != "HEAD" {
+	if version != "" && version != "HEAD" && version != "latest" {
 		args = append(args, "--branch", version)
 	}
 	args = append(args, gitURL, cloneDir)
@@ -815,7 +815,7 @@ func cloneGitSubpath(gitURL, version, subpath, destDir string) (resolvedVer, com
 	if shaOut, err := shaCmd.Output(); err == nil {
 		commitSHA = strings.TrimSpace(string(shaOut))
 	}
-	if version == "" || version == "HEAD" {
+	if version == "" || version == "HEAD" || version == "latest" {
 		if len(commitSHA) >= 12 {
 			resolvedVer = commitSHA[:12]
 		} else {
