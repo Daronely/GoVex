@@ -77,7 +77,7 @@ func TestInitProjectAppTemplate(t *testing.T) {
 	if stats.GoxCompiled != 5 {
 		t.Fatalf("expected 5 compiled .gox files, got %d", stats.GoxCompiled)
 	}
-	if _, err := os.Stat(filepath.Join(b.WorkDir, "_static", "favicon.svg")); err != nil {
+	if _, err := os.Stat(filepath.Join(b.AutoDir, "_static", "favicon.svg")); err != nil {
 		t.Fatalf("expected staged static asset .gox/_static/favicon.svg: %v", err)
 	}
 	if _, err := os.Stat(outBin); err != nil {

@@ -98,7 +98,7 @@ func (m *goplsManager) ClientFor(goxFilePath string) (*goplsClient, error) {
 		return nil, err
 	}
 
-	client, err := startGoplsClient(b.WorkDir)
+	client, err := startGoplsClient(b.BuildDir())
 	if err != nil {
 		return nil, err
 	}

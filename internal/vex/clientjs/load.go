@@ -34,12 +34,19 @@ type listed struct {
 // go command runs, and env its environment (nil for the current one).
 func TranslateDir(dir, genDir string, env []string) ([]Package, error) {
 	listArgs := []string{"list", "-deps", "-json=ImportPath,Dir,Name,GoFiles,ImportMap"}
-	if filepath.Base(filepath.Clean(dir)) == ".gox" {
+	switch base := filepath.Base(filepath.Clean(dir)); base {
+	case ".gox", "_auto":
 		// Scope to `.` and `./gen/...` so `.gox/pkg/...` (which may contain non-module
 		// scripts or unreferenced Go files) is never walked by `go list ./...`.
 		listArgs = append(listArgs, ".", "./gen/...")
-	} else {
+	default:
 		listArgs = append(listArgs, "./...")
+		if relGen, relErr := filepath.Rel(filepath.Clean(dir), filepath.Clean(genDir)); relErr == nil {
+			slashGen := filepath.ToSlash(relGen)
+			if strings.HasPrefix(slashGen, ".") && slashGen != "." && !strings.HasPrefix(slashGen, "..") {
+				listArgs = append(listArgs, "./"+slashGen+"/...")
+			}
+		}
 	}
 	cmd := exec.Command("go", listArgs...)
 	cmd.Dir, cmd.Env = dir, env

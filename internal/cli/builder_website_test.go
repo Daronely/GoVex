@@ -24,11 +24,11 @@ func TestWebsiteRoutes(t *testing.T) {
 
 	// Compile and test the generated Go module rather than hand-building a
 	// router that could drift from website/_app.gox.
-	if err := os.WriteFile(filepath.Join(b.WorkDir, "website_routes_test.go"), []byte(websiteRoutesTest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(b.AutoDir, "website_routes_test.go"), []byte(websiteRoutesTest), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("go", "test", "-count=1", ".")
-	cmd.Dir = b.WorkDir
+	cmd.Dir = b.AutoDir
 	cmd.Env = append(os.Environ(), "GOWORK=off")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("generated website route tests failed: %v\n%s", err, out)

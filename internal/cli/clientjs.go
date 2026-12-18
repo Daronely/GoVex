@@ -21,9 +21,9 @@ func (b *Builder) translateClientJS() ([]clientjs.Package, error) {
 	if err := removeStaleClientJSFiles(b.GenDir); err != nil {
 		return nil, err
 	}
-	dir, env := b.ProjectDir, []string(nil)
+	dir, env := b.BuildDir(), []string(nil)
 	if !b.HasCustomMain {
-		dir, env = b.WorkDir, append(os.Environ(), "GOWORK=off")
+		env = append(os.Environ(), "GOWORK=off")
 	}
 	pkgs, err := clientjs.TranslateDir(dir, b.GenDir, env)
 	if err != nil {

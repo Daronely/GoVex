@@ -316,13 +316,13 @@ export component App() {
 		t.Fatalf("standalone embedded SDK Build failed: %v", err)
 	}
 
-	goModBytes, err := os.ReadFile(filepath.Join(dir, ".gox", "go.mod"))
+	goModBytes, err := os.ReadFile(filepath.Join(b.AutoDir, "go.mod"))
 	if err != nil {
-		t.Fatalf("read .gox/go.mod: %v", err)
+		t.Fatalf("read .gox/_auto/go.mod: %v", err)
 	}
 	goModStr := string(goModBytes)
-	if !strings.Contains(goModStr, "replace github.com/newoxanamerym/GoVex => ./_sdk") {
-		t.Fatalf("expected ./_sdk replace in .gox/go.mod, got:\n%s", goModStr)
+	if !strings.Contains(goModStr, "replace github.com/newoxanamerym/GoVex => ../_sdk") {
+		t.Fatalf("expected ../_sdk replace in .gox/_auto/go.mod, got:\n%s", goModStr)
 	}
 	if _, err := os.Stat(outBin); err != nil {
 		t.Fatalf("missing standalone output binary: %v", err)
@@ -427,11 +427,15 @@ func TestEnsureGoModVersion(t *testing.T) {
 			if err := b.EnsureGoMod(); err != nil {
 				t.Fatal(err)
 			}
-			for _, mod := range []struct{ path, version string }{
-				{"go.mod", tt.want},
-				{filepath.Join("_sdk", "go.mod"), "1.22"},
+			for _, mod := range []struct {
+				dir     string
+				path    string
+				version string
+			}{
+				{b.AutoDir, "go.mod", tt.want},
+				{b.WorkDir, filepath.Join("_sdk", "go.mod"), "1.22"},
 			} {
-				got, err := os.ReadFile(filepath.Join(b.WorkDir, mod.path))
+				got, err := os.ReadFile(filepath.Join(mod.dir, mod.path))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -785,7 +789,7 @@ func TestGeneratedMainHonorsPortEnv(t *testing.T) {
 		t.Fatalf("Build: %v", err)
 	}
 
-	mainGo, err := os.ReadFile(filepath.Join(b.WorkDir, "main.go"))
+	mainGo, err := os.ReadFile(filepath.Join(b.AutoDir, "main.go"))
 	if err != nil {
 		t.Fatalf("read generated main.go: %v", err)
 	}
@@ -828,7 +832,7 @@ component Home() {
 		t.Fatalf("Build: %v", err)
 	}
 
-	mainGo, err := os.ReadFile(filepath.Join(b.WorkDir, "main.go"))
+	mainGo, err := os.ReadFile(filepath.Join(b.AutoDir, "main.go"))
 	if err != nil {
 		t.Fatalf("read generated main.go: %v", err)
 	}
@@ -866,7 +870,7 @@ export component App() {
 			t.Fatalf("Build: %v", err)
 		}
 
-		mainGo, err := os.ReadFile(filepath.Join(b.WorkDir, "main.go"))
+		mainGo, err := os.ReadFile(filepath.Join(b.AutoDir, "main.go"))
 		if err != nil {
 			t.Fatalf("read generated main.go: %v", err)
 		}
@@ -906,7 +910,7 @@ component Home() {
 			t.Fatalf("Build: %v", err)
 		}
 
-		mainGo, err := os.ReadFile(filepath.Join(b.WorkDir, "main.go"))
+		mainGo, err := os.ReadFile(filepath.Join(b.AutoDir, "main.go"))
 		if err != nil {
 			t.Fatalf("read generated main.go: %v", err)
 		}
@@ -918,4 +922,73 @@ component Home() {
 			t.Errorf("unexpected fallback port \"3000\" in router-generated main.go")
 		}
 	})
+}
+
+func TestCustomMainKeepsGenInsideDotGox(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(dir, "internal", "greeter"), 0o755)
+	_ = os.MkdirAll(filepath.Join(dir, "core"), 0o755)
+	_ = os.MkdirAll(filepath.Join(dir, ".gox"), 0o755)
+
+	// Simulate a legacy .gox/go.mod from an older GoVex version to verify cleanup.
+	if err := os.WriteFile(filepath.Join(dir, ".gox", "go.mod"), []byte("module __gox_internal__\n\ngo 1.24\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module customapp\n\ngo 1.24\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "internal", "greeter", "greeter.go"), []byte("package greeter\n\nfunc Hello() string { return \"hello internal\" }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "core", "App.gox"), []byte(`mod core
+
+import "customapp/internal/greeter"
+
+export component App() {
+	return <p>{greeter.Hello()}</p>
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(`package main
+
+import (
+	"fmt"
+	corepkg "customapp/.gox/gen/core"
+	goxrt "github.com/newoxanamerym/GoVex/pkg/runtime"
+	"github.com/newoxanamerym/GoVex/pkg/server"
+)
+
+func main() {
+	_ = fmt.Sprintf("%T", server.New("custom", func(ctx *goxrt.Context) goxrt.Component {
+		return corepkg.NewApp(ctx)
+	}))
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := NewBuilder(dir)
+	if err != nil {
+		t.Fatalf("NewBuilder: %v", err)
+	}
+	if !b.HasCustomMain {
+		t.Fatalf("expected HasCustomMain=true")
+	}
+	if b.GenDir != filepath.Join(dir, ".gox", "gen") {
+		t.Fatalf("expected GenDir inside .gox/gen, got %s", b.GenDir)
+	}
+	outBin := filepath.Join(t.TempDir(), "customapp")
+	if _, err := b.Build(outBin, false); err != nil {
+		t.Fatalf("Build with custom main failed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "gen")); !os.IsNotExist(err) {
+		t.Fatalf("expected NO root gen/ folder for custom main")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".gox", "go.mod")); !os.IsNotExist(err) {
+		t.Fatalf("expected legacy .gox/go.mod to be removed")
+	}
+	if _, err := os.Stat(outBin); err != nil {
+		t.Fatalf("missing built binary: %v", err)
+	}
 }

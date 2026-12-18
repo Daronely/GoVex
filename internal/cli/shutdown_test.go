@@ -38,7 +38,7 @@ export component App() { return <h1>Hi</h1> }
 			t.Fatalf("ensureAutoMain: %v", err)
 		}
 
-		mainBytes, err := os.ReadFile(filepath.Join(b.WorkDir, "main.go"))
+		mainBytes, err := os.ReadFile(filepath.Join(b.AutoDir, "main.go"))
 		if err != nil {
 			t.Fatalf("read generated main: %v", err)
 		}
@@ -68,7 +68,7 @@ routes {
 			t.Fatalf("ensureAutoMain: %v", err)
 		}
 
-		mainBytes, err := os.ReadFile(filepath.Join(b.WorkDir, "main.go"))
+		mainBytes, err := os.ReadFile(filepath.Join(b.AutoDir, "main.go"))
 		if err != nil {
 			t.Fatalf("read generated main: %v", err)
 		}
