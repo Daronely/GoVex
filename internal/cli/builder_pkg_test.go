@@ -93,7 +93,7 @@ export component Toast(title string) {
 	if err := b.EnsureGoMod(); err != nil {
 		t.Fatalf("EnsureGoMod failed: %v", err)
 	}
-	goModBytes, err := os.ReadFile(filepath.Join(b.WorkDir, "go.mod"))
+	goModBytes, err := os.ReadFile(filepath.Join(b.AutoDir, "go.mod"))
 	if err != nil {
 		t.Fatalf("read .gox/go.mod failed: %v", err)
 	}

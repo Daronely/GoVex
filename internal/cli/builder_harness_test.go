@@ -90,7 +90,7 @@ func TestGreeting(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("go", "test", "-count=1", "./gen/app")
-	cmd.Dir = b.WorkDir
+	cmd.Dir = b.AutoDir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("test compiled component against embedded SDK: %v\n%s", err, out)
 	}
@@ -182,7 +182,7 @@ func TestNumericBinds(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("go", "test", "-count=1", "./gen/app")
-	cmd.Dir = b.WorkDir
+	cmd.Dir = b.AutoDir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("test compiled component against embedded SDK: %v\n%s", err, out)
 	}
@@ -266,7 +266,7 @@ func TestHiddenBind(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("go", "test", "-count=1", "./gen/app")
-	cmd.Dir = b.WorkDir
+	cmd.Dir = b.AutoDir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("test compiled component against embedded SDK: %v\n%s", err, out)
 	}
