@@ -15,17 +15,24 @@ import (
 	goxrt "github.com/newoxanamerym/GoVex/pkg/runtime"
 )
 
+type viewportPayload struct {
+	Width  int  `json:"width"`
+	Height int  `json:"height"`
+	Touch  bool `json:"touch"`
+}
+
 // Wire protocol messages
 type clientMessage struct {
-	Type  string            `json:"type"`
-	ID    string            `json:"id"`
-	Seq   uint64            `json:"seq,omitempty"`
-	Gen   int64             `json:"gen,omitempty"` // Gen of the page the event was sent from, -1 if from an earlier session
-	Path  string            `json:"path"`
-	Binds map[string]string `json:"binds"`
-	Value any               `json:"value"`
-	Error string            `json:"error"`
-	Steps []replayStep      `json:"steps,omitempty"` // For "replay"
+	Type     string            `json:"type"`
+	ID       string            `json:"id"`
+	Seq      uint64            `json:"seq,omitempty"`
+	Gen      int64             `json:"gen,omitempty"` // Gen of the page the event was sent from, -1 if from an earlier session
+	Path     string            `json:"path"`
+	Binds    map[string]string `json:"binds"`
+	Value    any               `json:"value"`
+	Error    string            `json:"error"`
+	Steps    []replayStep      `json:"steps,omitempty"` // For "replay"
+	Viewport *viewportPayload  `json:"viewport,omitempty"`
 }
 
 type serverMessage struct {
@@ -41,8 +48,9 @@ type serverMessage struct {
 	Title   string         `json:"title,omitempty"`
 	Head    *string        `json:"head,omitempty"`
 	URL     string         `json:"url,omitempty"`
-	Replace bool           `json:"replace,omitempty"`
-	Nav     bool           `json:"nav,omitempty"`
+	Replace  bool           `json:"replace,omitempty"`
+	Nav      bool           `json:"nav,omitempty"`
+	Viewport bool           `json:"viewport,omitempty"`
 	Code    string         `json:"code,omitempty"`
 	Vars    map[string]any `json:"vars,omitempty"`
 	Message string         `json:"message,omitempty"`
@@ -183,6 +191,7 @@ func (a *App) handleWS(w http.ResponseWriter, r *http.Request) {
 	sess.rtCtx.ReqCtx = ctx
 	sess.rtCtx.Bridge = sess
 	sess.rtCtx.OnUpdate = sess.queueUpdate
+	sess.rtCtx.InitViewportFromHeaders(r.UserAgent(), r.Header.Get("Sec-CH-UA-Mobile"))
 
 	if !a.registerWSSession(sess) {
 		a.activeSessions.Add(-1)
@@ -275,7 +284,7 @@ func (a *App) handleWS(w http.ResponseWriter, r *http.Request) {
 				sess.coalesceBind(msg)
 			}
 
-		case "event", "recover", "navigate":
+		case "event", "recover", "navigate", "viewport":
 			select {
 			case sess.events <- msg:
 			default:

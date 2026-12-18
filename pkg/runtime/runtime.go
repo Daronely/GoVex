@@ -66,9 +66,11 @@ type Context struct {
 	vault       map[any]any
 	scope       string            // Absolute key of the component being constructed or rendered ("" at the root)
 	binderScope map[string]string // Scope that registered each binder, so it can be pruned with its component
-	mounted     map[string]bool   // Scopes whose OnMount callback has already fired
-	batchDepth  int
-	batchDirty  bool
+	mounted      map[string]bool   // Scopes whose OnMount callback has already fired
+	viewport     Viewport
+	usesViewport bool
+	batchDepth   int
+	batchDirty   bool
 }
 
 // NewContext creates a new component runtime context.
@@ -97,6 +99,7 @@ func (c *Context) BeginRender() {
 	c.binderScope = nil
 	c.styleRules = make(map[string]string)
 	c.styleOrder = nil
+	c.usesViewport = false
 	c.evtSeq = 0 // The same page gets the same IDs, so a patch holds only what changed
 	c.Status = 0
 	c.pageHead = nil

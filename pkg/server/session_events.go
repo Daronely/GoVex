@@ -1,5 +1,7 @@
 package server
 
+import goxrt "github.com/newoxanamerym/GoVex/pkg/runtime"
+
 func (s *wsSession) recordAck(seq uint64) {
 	if seq == 0 {
 		return
@@ -55,6 +57,13 @@ func (s *wsSession) flushPendingBinds() {
 }
 
 func (s *wsSession) handleEvent(msg clientMessage) {
+	if msg.Type == "viewport" && msg.Viewport != nil {
+		vp := goxrt.ViewportFromSize(msg.Viewport.Width, msg.Viewport.Height, msg.Viewport.Touch)
+		if s.rtCtx.SetViewport(vp) {
+			s.pushPatch()
+		}
+		return
+	}
 	if msg.Type == "navigate" {
 		p, q := splitWSPath(msg.Path)
 		s.rtCtx.SetLocation(p, q)

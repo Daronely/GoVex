@@ -304,3 +304,46 @@ govex build . -o dist/myapp
 go vet ./...
 go test ./...
 ```
+
+---
+
+## Reactive Viewport & Device Detection (`ctx.Viewport()`)
+
+For pure visual changes (padding, grids, typography), prefer CSS `@media` rules via `govex/styles` because they apply instantaneously with zero server round-trip.
+
+When you need **conditional server/component logic** based on device form factor or screen dimensions (for example, rendering a `<MobileDrawer />` on phones vs a `<Sidebar />` on desktop), call `ctx.Viewport()`:
+
+```go
+export component Shell() {
+    derived vp = ctx.Viewport()
+
+    return (
+        <div>
+            @go(if vp.IsMobile() {
+                <MobileNav />
+            } else {
+                <DesktopSidebar />
+            })
+            <p>{fmt.Sprintf("%s (%dx%d)", vp.Breakpoint(), vp.Width, vp.Height)}</p>
+        </div>
+    )
+}
+```
+
+### Fields & helpers on `runtime.Viewport`
+
+| Member | Type / Return | Description |
+|---|---|---|
+| `vp.Width` / `vp.Height` | `int` | Browser viewport width & height in CSS pixels (`0` during initial SSR until WebSocket connects) |
+| `vp.Touch` | `bool` | Whether the device reports touch / coarse pointer input |
+| `vp.IsMobile()` / `vp.Mobile` | `bool` | `Width < 768` (or mobile `User-Agent` / `Sec-CH-UA-Mobile` during SSR) |
+| `vp.IsTablet()` / `vp.Tablet` | `bool` | `768 <= Width < 1024` (or tablet `User-Agent` during SSR) |
+| `vp.IsDesktop()` / `vp.Desktop` | `bool` | `Width >= 1024` (default fallback) |
+| `vp.Breakpoint()` | `string` | Returns `"mobile"`, `"tablet"`, or `"desktop"` |
+| `vp.Known` | `bool` | `true` once the browser has reported concrete dimensions over WebSocket |
+
+### How SSR & resize syncing work
+
+- **Opt-in & zero overhead**: `client.js` only attaches a `resize` listener and sends `"viewport"` messages when at least one rendered component calls `ctx.Viewport()`.
+- **Initial SSR**: Before the WebSocket connects, GoVex seeds `Viewport` from `User-Agent` and `Sec-CH-UA-Mobile` headers to minimize layout flash.
+- **Live updates**: Once WebSocket connects, `client.js` reports `innerWidth`, `innerHeight`, and touch capability, and sends debounced (`150ms`) updates on `resize` whenever dimensions or touch state change.

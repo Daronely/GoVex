@@ -232,6 +232,7 @@ func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
 	// render. The WebSocket session mounts its own component instance afterwards.
 	ctx.OnUpdate = func(func()) bool { return false }
 	ctx.SetLocation(r.URL.Path, r.URL.RawQuery)
+	ctx.InitViewportFromHeaders(r.UserAgent(), r.Header.Get("Sec-CH-UA-Mobile"))
 
 	var comp goxrt.Component
 	if a.Router != nil {
@@ -303,6 +304,9 @@ func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
 	// client.js keeps this current (connecting, connected, reconnecting); starting it in the
 	// SSR markup lets CSS such as an offline banner key off it before any JS runs.
 	rootAttr += ` data-gox-state="connecting"`
+	if ctx.UsesViewport() {
+		rootAttr += ` data-gox-viewport="1"`
+	}
 
 	tags := a.mergedHeadTags(ctx.CurrentHeadTags())
 	pageHead := renderHead(tags, "")

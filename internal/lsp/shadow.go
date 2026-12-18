@@ -56,6 +56,16 @@ func buildShadowGo(goxText string) shadowDoc {
 	importDepth := 0
 	inComponent := false
 	compBraceDepth := 0
+	updateCompBrace := func(s string) {
+		if !inComponent {
+			return
+		}
+		compBraceDepth += countBraceDelta(s)
+		if compBraceDepth <= 0 {
+			inComponent = false
+			compBraceDepth = 0
+		}
+	}
 	inAppBlock := false
 	appBraceDepth := 0
 	inRoutesBlock := false
@@ -259,6 +269,7 @@ func buildShadowGo(goxText string) shadowDoc {
 			origBeforeInit := line[:len(line)-len(m[4])]
 			deltas[i] = len(prefixBeforeInit) - len(origBeforeInit)
 			out[i] = prefixBeforeInit + m[4]
+			updateCompBrace(line)
 			continue
 		}
 		if m := reStateTyped.FindStringSubmatch(line); m != nil {
@@ -266,6 +277,7 @@ func buildShadowGo(goxText string) shadowDoc {
 			origBeforeInit := line[:len(line)-len(m[5])]
 			deltas[i] = len(prefixBeforeInit) - len(origBeforeInit)
 			out[i] = prefixBeforeInit + m[5]
+			updateCompBrace(line)
 			continue
 		}
 
@@ -275,6 +287,7 @@ func buildShadowGo(goxText string) shadowDoc {
 			origBeforeInit := line[:len(line)-len(m[4])]
 			deltas[i] = len(prefixBeforeInit) - len(origBeforeInit)
 			out[i] = prefixBeforeInit + m[4] + ").Use(nil).Data"
+			updateCompBrace(line)
 			continue
 		}
 		if m := reFlowDecl.FindStringSubmatch(line); m != nil {
@@ -282,6 +295,7 @@ func buildShadowGo(goxText string) shadowDoc {
 			origBeforeInit := line[:len(line)-len(m[4])]
 			deltas[i] = len(prefixBeforeInit) - len(origBeforeInit)
 			out[i] = prefixBeforeInit + m[4] + ").Use(nil)"
+			updateCompBrace(line)
 			continue
 		}
 		if m := reDerivedInferred.FindStringSubmatch(line); m != nil {
@@ -289,6 +303,7 @@ func buildShadowGo(goxText string) shadowDoc {
 			origBeforeInit := line[:len(line)-len(m[4])]
 			deltas[i] = len(prefixBeforeInit) - len(origBeforeInit)
 			out[i] = prefixBeforeInit + m[4]
+			updateCompBrace(line)
 			continue
 		}
 		if m := reDerivedTyped.FindStringSubmatch(line); m != nil {
@@ -296,6 +311,7 @@ func buildShadowGo(goxText string) shadowDoc {
 			origBeforeInit := line[:len(line)-len(m[5])]
 			deltas[i] = len(prefixBeforeInit) - len(origBeforeInit)
 			out[i] = prefixBeforeInit + m[5]
+			updateCompBrace(line)
 			continue
 		}
 
@@ -312,11 +328,7 @@ func buildShadowGo(goxText string) shadowDoc {
 				out[i] = "return"
 				continue
 			}
-			compBraceDepth += countBraceDelta(line)
-			if compBraceDepth <= 0 {
-				inComponent = false
-				compBraceDepth = 0
-			}
+			updateCompBrace(line)
 		}
 
 		// 11. Replace `@js[T](...)` and `@js(...)` on Go lines so `gopls` parses valid Go

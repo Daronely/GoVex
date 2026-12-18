@@ -9,6 +9,9 @@
   const isDev = root.getAttribute("data-gox-dev") === "1";
   const transitionMode = root.getAttribute("data-gox-transitions") || "none";
   const transitionsEnabled = transitionMode === "fade" || transitionMode === "slide";
+  let trackViewport = root.getAttribute("data-gox-viewport") === "1";
+  let lastSentVP = "";
+  let vpTimer = null;
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   let ws = null;
   let retryDelay = 150;
@@ -371,7 +374,32 @@
       givenBack.clear(); // The new session starts every component from the beginning
       waitingForServer.splice(0).forEach(repeatOnServer);
       setState("connected");
+      if (trackViewport) sendViewport(true);
     };
+
+    const readViewport = () => {
+      const touch =
+        "ontouchstart" in window ||
+        (navigator && navigator.maxTouchPoints > 0) ||
+        (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+      return { width: window.innerWidth || 0, height: window.innerHeight || 0, touch: !!touch };
+    };
+    const sendViewport = (force) => {
+      if (!trackViewport || !ws || ws.readyState !== 1) return;
+      const vp = readViewport();
+      const key = `${vp.width}x${vp.height}:${vp.touch ? 1 : 0}`;
+      if (!force && key === lastSentVP) return;
+      lastSentVP = key;
+      send({ type: "viewport", viewport: vp });
+    };
+    if (!window.__goxVPListener) {
+      window.__goxVPListener = true;
+      window.addEventListener("resize", () => {
+        if (!trackViewport) return;
+        if (vpTimer) clearTimeout(vpTimer);
+        vpTimer = setTimeout(() => sendViewport(false), 150);
+      });
+    }
 
     ws.onmessage = async (ev) => {
       let msg;
@@ -403,10 +431,20 @@
         if (typeof msg.gen === "number") {
           pageGen = msg.gen;
         }
+        if (typeof msg.viewport === "boolean") {
+          const prev = trackViewport;
+          trackViewport = msg.viewport;
+          if (trackViewport && !prev) sendViewport(true);
+        }
         return;
       }
 
       if (msg.type === "patch") {
+        if (typeof msg.viewport === "boolean") {
+          const prev = trackViewport;
+          trackViewport = msg.viewport;
+          if (trackViewport && !prev) sendViewport(true);
+        }
         // A patch describes the page as new text and [from, to) ranges of the page before.
         // keep is short for one change: the lengths to reuse before and after msg.html.
         const before = pageHTML;

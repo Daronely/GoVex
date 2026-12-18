@@ -128,10 +128,19 @@ func (s *Server) handleMessage(msg rpcMessage) bool {
 		var p struct {
 			Changes []fileEvent `json:"changes"`
 		}
-		if json.Unmarshal(msg.Params, &p) == nil && s.gopls != nil && len(p.Changes) > 0 {
-			s.gopls.didChangeWatchedFiles(p.Changes)
-			for uri, text := range s.docs {
-				s.publishDiagnostics(uri, text, false)
+		if json.Unmarshal(msg.Params, &p) == nil && s.gopls != nil {
+			filtered := make([]fileEvent, 0, len(p.Changes))
+			for _, ch := range p.Changes {
+				if strings.Contains(ch.URI, "/.gox/lsp_shadow") || strings.Contains(ch.URI, "/.gox/gen/") || strings.Contains(ch.URI, "/.gox/_auto/gen/") {
+					continue
+				}
+				filtered = append(filtered, ch)
+			}
+			if len(filtered) > 0 {
+				s.gopls.didChangeWatchedFiles(filtered)
+				for uri, text := range s.docs {
+					s.publishDiagnostics(uri, text, false)
+				}
 			}
 		}
 

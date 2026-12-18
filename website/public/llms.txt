@@ -299,6 +299,12 @@ go load()
 ```
 `ctx` is the `*runtime.Context` available in components. Stop long loops when `ctx.ReqCtx.Done()` closes.
 
+## Viewport & device detection
+
+- `vp := ctx.Viewport()` returns a `runtime.Viewport` (`Width`, `Height`, `Touch`, `Mobile`, `Tablet`, `Desktop`, `Known`) and subscribes the component to browser resize updates (only active on pages that call `ctx.Viewport()`).
+- Helpers: `vp.IsMobile()` (`< 768px`), `vp.IsTablet()` (`768–1023px`), `vp.IsDesktop()` (`>= 1024px`), `vp.Breakpoint()` (`"mobile" | "tablet" | "desktop"`).
+- During initial SSR, `Mobile`/`Tablet`/`Desktop` are inferred from `User-Agent` / `Sec-CH-UA-Mobile`; once WebSocket connects, `client.js` sends exact `innerWidth`/`innerHeight` and debounced resize updates (150 ms). For pure visual styling, prefer CSS `@media` rules.
+
 ## Custom HTTP and security
 
 - Standard `http.Handler` middleware wraps everything (`App.Use`, `App.Handle`) when you write your own `main.go`; without one, `govex build` generates the entrypoint.

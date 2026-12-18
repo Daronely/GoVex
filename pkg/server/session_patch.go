@@ -123,8 +123,9 @@ func (s *wsSession) pushPatch() {
 		s.clientSynced = false
 		s.recordGenHandlersLocked(s.gen, s.rtCtx.HandlersSnapshot(), false)
 		s.sendJSON(serverMessage{
-			Type: "mount",
-			Gen:  s.gen,
+			Type:     "mount",
+			Gen:      s.gen,
+			Viewport: s.rtCtx.UsesViewport(),
 		})
 		return
 	}
@@ -154,8 +155,9 @@ func (s *wsSession) pushPatch() {
 		HTML:  changed,
 		Keep:  keep,
 		Parts: parts,
-		Gen:   s.gen,
-		Nav:   isNav,
+		Gen:      s.gen,
+		Nav:      isNav,
+		Viewport: s.rtCtx.UsesViewport(),
 	}
 	if msg.Ack > s.lastSentAck {
 		s.lastSentAck = msg.Ack
