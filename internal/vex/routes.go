@@ -42,6 +42,12 @@ func isContextParamType(typ string) bool {
 	return t == "*runtime.Context" || t == "*goxrt.Context"
 }
 
+func isChildrenParamType(typ string) bool {
+	t := strings.Join(strings.Fields(strings.TrimSpace(typ)), " ")
+	return t == "runtime.Children" || t == "goxrt.Children" ||
+		t == "func(io.Writer) error" || t == "func(w io.Writer) error"
+}
+
 func (c *compiler) emitRouterLink(w *bytes.Buffer, el *parser.ElementNode) error {
 	c.usesRouter = true
 	var propFields []string

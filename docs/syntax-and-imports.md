@@ -210,7 +210,26 @@ Vex and the LSP emit structured diagnostics across `.gox` and `_mod.gox` files:
 | `E031` | Error | Referenced component is not exported (`export component`) or not found. |
 | `E032` | Error | Circular dependency detected across GoX modules. |
 | `E033` | Error | Component call omits a required parameter: no `attr="..."` for it and no remaining attribute to fill it by position. |
-| `E034` | Error | Content is placed inside a component, as in `<Card><p>Hi</p></Card>`. Components have no slot for it; pass it as a parameter. |
+| `E034` | Error | Content is placed inside a component (e.g. `<Card><p>Hi</p></Card>`) that does not declare a `children runtime.Children` parameter. |
+
+### Component children / slots (`runtime.Children`)
+
+To accept nested JSX inside a component tag (`<Card><p>Hi</p></Card>`), declare a `children runtime.Children` parameter (optionally defaulting to `nil` so `<Card />` also works without children) and render `{children}` in the template:
+
+```go
+export component Card(title string, children runtime.Children = nil) {
+    return (
+        <div class="card">
+            <h2>{title}</h2>
+            @go(if children != nil {
+                <div class="body">{children}</div>
+            })
+        </div>
+    )
+}
+```
+
+When a parent re-renders with updated nested content, GoVex refreshes `children` while preserving the child component's internal `state`.
 | `W033` | Warning | Top-level Go variable in a component body reads reactive state at mount only (suggests `derived`). |
 | `W034` | Warning | `<img>` element is missing an `alt` attribute (`alt=""` is allowed for decorative images). |
 | `W035` | Warning | `<button>` element is missing or has an invalid `type` attribute (`button`, `submit`, or `reset`). |
