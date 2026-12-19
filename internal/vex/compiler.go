@@ -140,6 +140,7 @@ type compiler struct {
 	usesIO            bool
 	usesRuntime       bool
 	usesRouter        bool
+	usesServer        bool
 	usesStrconv       bool
 	usesMath          bool
 	routerImportAlias string

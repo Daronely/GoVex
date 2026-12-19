@@ -1746,3 +1746,26 @@ export component App() {
 		t.Fatalf("expected E039 for JSX inside {...}, got: %v", err)
 	}
 }
+
+func TestInternalImportWithoutCustomMainReportsE040(t *testing.T) {
+	src := `mod pages
+
+import "myapp/internal/docs"
+
+export component Home() {
+	return <p>{docs.Title()}</p>
+}
+`
+	autoOpts := DefaultOptions()
+	autoOpts.GenModule = "__gox_internal__"
+	_, err := CompileSource(src, autoOpts)
+	if err == nil || !strings.Contains(err.Error(), "E040") {
+		t.Fatalf("expected E040 when importing internal/ without custom main.go, got: %v", err)
+	}
+
+	customOpts := DefaultOptions()
+	customOpts.GenModule = "myapp/.gox"
+	if _, err := CompileSource(src, customOpts); err != nil {
+		t.Fatalf("expected internal/ import to be allowed with custom main.go, got: %v", err)
+	}
+}
