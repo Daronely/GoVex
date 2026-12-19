@@ -196,16 +196,9 @@ func (c *compiler) emitAppConfig(cfg *parser.AppConfig) error {
 		transitions = "none"
 	}
 
+	c.usesServer = true
 	c.buf.WriteString("// AppDocConfig describes the HTML shell and paths configured in `_app.gox`.\n")
-	c.buf.WriteString("type AppDocConfig struct {\n")
-	c.buf.WriteString("\tLang          string\n")
-	c.buf.WriteString("\tTitle         string\n")
-	c.buf.WriteString("\tTitleTemplate string\n")
-	c.buf.WriteString("\tSrc           string\n")
-	c.buf.WriteString("\tStatic        string\n")
-	c.buf.WriteString("\tTransitions   string\n")
-	c.buf.WriteString("\tHeadHTML      string\n")
-	c.buf.WriteString("}\n\n")
+	c.buf.WriteString("type AppDocConfig = goxsrv.Manifest\n\n")
 	c.buf.WriteString("// AppConfig returns the compiled `app { ... }` manifest settings.\n")
 	c.buf.WriteString("func AppConfig() AppDocConfig {\n")
 	c.buf.WriteString("\treturn AppDocConfig{\n")

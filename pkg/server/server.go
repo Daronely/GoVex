@@ -112,6 +112,41 @@ func New(title string, factory ComponentFactory) *App {
 	return app
 }
 
+// Manifest mirrors the compiled `_app.gox` `app { ... }` configuration so custom
+// `main.go` entrypoints can construct an *App without copying fields manually.
+type Manifest struct {
+	Lang          string
+	Title         string
+	TitleTemplate string
+	Src           string
+	Static        string
+	Transitions   string
+	HeadHTML      string
+}
+
+// NewFromConfig creates a router-backed *App from a compiled `app { ... }` manifest
+// (for example `server.NewFromConfig(rootpkg.AppConfig(), rootpkg.BuildRouter())`)
+// and optionally mounts an embedded or OS static filesystem.
+func NewFromConfig(cfg Manifest, tree *goxrouter.Tree, staticFS ...fs.FS) *App {
+	title := cfg.Title
+	if title == "" {
+		title = "GoVex"
+	}
+	app := NewWithRouter(title, tree)
+	if cfg.Lang != "" {
+		app.Lang = cfg.Lang
+	}
+	app.TitleTemplate = cfg.TitleTemplate
+	app.Transitions = cfg.Transitions
+	app.HeadHTML = cfg.HeadHTML
+	if len(staticFS) > 0 && staticFS[0] != nil {
+		app.StaticFS = staticFS[0]
+	} else if cfg.Static != "" {
+		app.StaticDir = cfg.Static
+	}
+	return app
+}
+
 // NewWithRouter creates a new GoX HTTP/WebSocket server backed by a radix-tree router.
 func NewWithRouter(title string, tree *goxrouter.Tree) *App {
 	app := &App{
