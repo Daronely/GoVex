@@ -150,11 +150,11 @@ func (s *wsSession) pushPatch() {
 	s.clientSynced = true
 
 	msg := serverMessage{
-		Type:  "patch",
-		Ack:   s.lastAckSeq.Load(),
-		HTML:  changed,
-		Keep:  keep,
-		Parts: parts,
+		Type:     "patch",
+		Ack:      s.lastAckSeq.Load(),
+		HTML:     changed,
+		Keep:     keep,
+		Parts:    parts,
 		Gen:      s.gen,
 		Nav:      isNav,
 		Viewport: s.rtCtx.UsesViewport(),

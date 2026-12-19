@@ -72,17 +72,17 @@ type Context struct {
 	Status     int
 	PageTitle  string
 
-	mu          sync.Mutex
-	pageHead    []HeadTag
-	evtSeq      int
-	evtPrefix   string // Set while a component the browser can run is rendered
-	children    map[string]*childEntry
-	styleRules  map[string]string
-	styleOrder  []string
-	outletStack []Component
-	vault       map[any]any
-	scope       string            // Absolute key of the component being constructed or rendered ("" at the root)
-	binderScope map[string]string // Scope that registered each binder, so it can be pruned with its component
+	mu           sync.Mutex
+	pageHead     []HeadTag
+	evtSeq       int
+	evtPrefix    string // Set while a component the browser can run is rendered
+	children     map[string]*childEntry
+	styleRules   map[string]string
+	styleOrder   []string
+	outletStack  []Component
+	vault        map[any]any
+	scope        string            // Absolute key of the component being constructed or rendered ("" at the root)
+	binderScope  map[string]string // Scope that registered each binder, so it can be pruned with its component
 	mounted      map[string]bool   // Scopes whose OnMount callback has already fired
 	viewport     Viewport
 	usesViewport bool
