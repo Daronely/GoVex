@@ -155,7 +155,7 @@ func printUsage() {
 	fmt.Println(`GoVex — Fullstack Go-First UI Framework (Compiler: Vex, Files: .gox)
 
 Usage:
-  govex init [dir] [--template app|minimal|flow] [--force] Scaffold a new GoVex starter project
+  govex init [dir] [--template app|minimal|flow|fullstack] [--force] Scaffold a new GoVex starter project
   govex dev [dir] [--port 3000] [--client-js]      Start dev server with live reload & zero-downtime proxy
   govex check [dir]                                Check project sources without building a binary
   govex doctor [dir]                               Diagnose local environment and project setup
@@ -220,25 +220,25 @@ func runInit(args []string) error {
 			force = true
 		case arg == "--template" || arg == "-t":
 			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
-				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow] [--force]")
+				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow|fullstack] [--force]")
 			}
 			i++
 			tmpl = args[i]
 		case strings.HasPrefix(arg, "--template="):
 			tmpl = strings.TrimPrefix(arg, "--template=")
 			if strings.TrimSpace(tmpl) == "" {
-				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow] [--force]")
+				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow|fullstack] [--force]")
 			}
 		case strings.HasPrefix(arg, "-t="):
 			tmpl = strings.TrimPrefix(arg, "-t=")
 			if strings.TrimSpace(tmpl) == "" {
-				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow] [--force]")
+				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow|fullstack] [--force]")
 			}
 		case strings.HasPrefix(arg, "-"):
-			return fmt.Errorf("unknown flag %q\nusage: govex init [dir] [--template app|minimal|flow] [--force]", arg)
+			return fmt.Errorf("unknown flag %q\nusage: govex init [dir] [--template app|minimal|flow|fullstack] [--force]", arg)
 		default:
 			if hasDir {
-				return fmt.Errorf("unexpected extra argument %q\nusage: govex init [dir] [--template app|minimal|flow] [--force]", arg)
+				return fmt.Errorf("unexpected extra argument %q\nusage: govex init [dir] [--template app|minimal|flow|fullstack] [--force]", arg)
 			}
 			dir = arg
 			hasDir = true
