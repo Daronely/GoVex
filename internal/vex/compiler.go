@@ -152,6 +152,7 @@ type compiler struct {
 	stateNames        map[string]bool
 	boolStates        map[string]bool
 	numericStates     map[string]string // bound state name -> "int" | "int64" | "float64"
+	childrenParams    map[string]bool   // component params typed as runtime.Children / func(io.Writer) error
 	resolvedImports   []resolvedGoxImport
 	resolvedCSSFiles  []string
 	compSymbols       map[string]string            // Named JSX Tag -> Go ctor call, e.g. "Header" -> "ui.NewHeader"

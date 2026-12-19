@@ -63,3 +63,45 @@ export component App() {
 		}
 	}
 }
+
+func TestComponentChildrenSlotCompilation(t *testing.T) {
+	src := `mod app
+
+import "govex/runtime"
+
+export component Card(title string, children runtime.Children = nil) {
+	return (
+		<div class="card">
+			<h2>{title}</h2>
+			<div class="body">{children}</div>
+		</div>
+	)
+}
+
+export component App() {
+	state n = 1
+	return (
+		<div>
+			<Card title="Filled"><p>Count: {n}</p></Card>
+			<Card title="Empty" />
+		</div>
+	)
+}
+`
+	code, err := CompileSource(src, DefaultOptions())
+	if err != nil {
+		t.Fatalf("CompileSource failed: %v", err)
+	}
+	s := string(code)
+	for _, want := range []string{
+		"func (c *CardComponent) SetChildren(ch goxrt.Children)",
+		"goxrt.RenderChildren(w, children)",
+		"ctx.RenderChildWithChildren(w, ",
+		"goxrt.PropsSig(\"Filled\")",
+		"goxrt.PropsSig(\"Empty\")",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("compiled output missing %q:\n%s", want, s)
+		}
+	}
+}
