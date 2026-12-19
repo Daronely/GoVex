@@ -11,6 +11,23 @@ type Component interface {
 	Render(w io.Writer) error
 }
 
+// Children renders nested JSX passed inside a component tag (<Card>...</Card>).
+type Children = func(io.Writer) error
+
+// ChildrenContainer is implemented by components that accept a children render callback,
+// allowing parent re-renders to refresh nested content while keeping the child's state.
+type ChildrenContainer interface {
+	SetChildren(Children)
+}
+
+// RenderChildren invokes ch when non-nil to stream nested JSX into w.
+func RenderChildren(w io.Writer, ch Children) error {
+	if ch == nil {
+		return nil
+	}
+	return ch(w)
+}
+
 // StyledComponent is optionally implemented by components declaring @style(...) or .css imports.
 type StyledComponent interface {
 	Styles() string

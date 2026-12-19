@@ -121,6 +121,29 @@ func (c *Context) RenderChildProps(w io.Writer, key, propsSig string, factory fu
 	return c.renderClientChild(w, name, scope, comp, *props)
 }
 
+// RenderChildWithChildren mounts or reuses a child component, refreshes its children
+// callback when supported, and renders it on the server.
+func (c *Context) RenderChildWithChildren(w io.Writer, key, propsSig string, ch Children, factory func() Component) error {
+	if c == nil {
+		comp := factory()
+		if cc, ok := comp.(ChildrenContainer); ok {
+			cc.SetChildren(ch)
+		}
+		return comp.Render(w)
+	}
+	c.mu.Lock()
+	scope := c.childKeyLocked(key)
+	c.mu.Unlock()
+	comp := c.MountChild(key, propsSig, factory)
+	if comp == nil {
+		return nil
+	}
+	if cc, ok := comp.(ChildrenContainer); ok {
+		cc.SetChildren(ch)
+	}
+	return c.Scoped(scope, comp).Render(w)
+}
+
 // RenderChildOnServer is RenderChild for an instance that stays on the server even when
 // the component also runs in the browser, as `<Comp server />` asks.
 func (c *Context) RenderChildOnServer(w io.Writer, key, propsSig string, factory func() Component) error {

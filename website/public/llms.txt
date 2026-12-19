@@ -100,7 +100,7 @@ Using a component: `<Card title="Hi" count={3} />`. Props are the Go parameters,
 
 ### Rules that cause most mistakes
 
-1. **No slots / children.** `<Card><p>x</p></Card>` is an error (E034). Pass content as a parameter (string, or a prop that selects what to render), or make a different component.
+1. **Children / slots require `children runtime.Children`.** `<Card><p>x</p></Card>` is an error (E034) unless `Card` declares a `children runtime.Children` parameter (e.g. `children runtime.Children = nil`) and renders `{children}` in its JSX.
 2. **`:=` variables run once, at mount.** If a value depends on `state` (or a `flow`), declare it with `derived`, otherwise you get warning W033 and a stale value.
 3. **Never write to `state` from your own goroutine.** Use `ctx.Update(func() { ... })` (see Background work).
 4. **`import` is for Go packages only.** GoX components/CSS go through `from "alias" use ...`. Relative paths or aliases in `import` are errors (E002/E003).
@@ -322,7 +322,7 @@ go load()
 
 ## Common diagnostics
 
-E000 syntax error · E001 unknown alias/module · E002/E003 alias or CSS/relative path inside Go `import` · E030 `mod` name does not match the alias · E031 component not exported or not found · E033 missing required prop · E034 children inside a component · W033 use `derived` · W034 img alt · W035 button type · W036 link/handler mismatch · W037 input label · W038 clickable div.
+E000 syntax error · E001 unknown alias/module · E002/E003 alias or CSS/relative path inside Go `import` · E030 `mod` name does not match the alias · E031 component not exported or not found · E033 missing required prop · E034 children inside a component without a `children runtime.Children` param · W033 use `derived` · W034 img alt · W035 button type · W036 link/handler mismatch · W037 input label · W038 clickable div.
 
 ## Minimal complete app (single page)
 
