@@ -55,6 +55,17 @@ func (c *compiler) validateGoImports(errs *diag.List) {
 			})
 			continue
 		}
+		if c.opts.GenModule == "__gox_internal__" && (strings.Contains(goImp.Path, "/internal/") || strings.HasSuffix(goImp.Path, "/internal")) {
+			*errs = append(*errs, diag.Diagnostic{
+				File:     c.diagFile(),
+				Line:     goImp.Line,
+				Code:     "E040",
+				Severity: diag.Error,
+				Message:  fmt.Sprintf("cannot import internal package %q without a root main.go", goImp.Path),
+				Hints:    []string{"move shared backend packages to server/ (recommended) so auto-generated builds can import them, or add a root main.go"},
+			})
+			continue
+		}
 		if resolveBuiltinImport(goImp.Path) == RouterImportPath {
 			alias := goImp.Alias
 			if alias == "" {

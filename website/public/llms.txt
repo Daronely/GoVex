@@ -307,7 +307,8 @@ go load()
 
 ## Custom HTTP and security
 
-- Standard `http.Handler` middleware wraps everything (`App.Use`, `App.Handle`) when you write your own `main.go`; without one, `govex build` generates the entrypoint.
+- Standard `http.Handler` middleware wraps everything (`App.Use`, `App.Handle`) when you write your own `main.go` (use `server.NewFromConfig(rootpkg.AppConfig(), rootpkg.BuildRouter(), staticFS)` to inherit `_app.gox` settings without boilerplate); without `main.go`, `govex build` generates the entrypoint in `.gox/_auto/`.
+- For fullstack apps, place shared backend packages under `server/` (recommended) rather than `internal/` if you don't have a root `main.go` (auto-generated builds run as `__gox_internal__` and cannot import `<mod>/internal/...`, reported as `E040`).
 - WebSocket upgrades are same-origin by default; `App.AllowedOrigins` and `App.CheckOrigin` customise it. Messages are size-limited and rate-limited per connection.
 - Authentication: use ordinary Go middleware and route guards. Do not trust client-sent values: every handler argument comes from the browser.
 
@@ -322,7 +323,7 @@ go load()
 
 ## Common diagnostics
 
-E000 syntax error · E001 unknown alias/module · E002/E003 alias or CSS/relative path inside Go `import` · E030 `mod` name does not match the alias · E031 component not exported or not found · E033 missing required prop · E034 children inside a component without a `children runtime.Children` param · W033 use `derived` · W034 img alt · W035 button type · W036 link/handler mismatch · W037 input label · W038 clickable div.
+E000 syntax error · E001 unknown alias/module · E002/E003 alias or CSS/relative path inside Go `import` · E030 `mod` name does not match the alias · E031 component not exported or not found · E033 missing required prop · E034 children inside a component without a `children runtime.Children` param · E039 JSX inside `{expr}` · E040 `internal/` import without root `main.go` · W033 use `derived` · W034 img alt · W035 button type · W036 link/handler mismatch · W037 input label · W038 clickable div.
 
 ## Minimal complete app (single page)
 
