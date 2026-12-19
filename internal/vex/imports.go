@@ -8,6 +8,9 @@ import (
 	"github.com/newoxanamerym/GoVex/internal/diag"
 )
 
+// ServerImportPath is the canonical Go import path for the GoX HTTP/WebSocket server.
+const ServerImportPath = "github.com/newoxanamerym/GoVex/pkg/server"
+
 type resolvedGoxImport struct {
 	Alias string
 	Path  string
@@ -49,6 +52,11 @@ func (c *compiler) emitImports() {
 	if (c.usesRouter || len(c.file.Routes) > 0) && c.routerImportAlias == "" {
 		fmt.Fprintf(&c.buf, "\tgoxrouter %q\n", RouterImportPath)
 		seen["goxrouter|"+RouterImportPath] = true
+	}
+
+	if c.usesServer {
+		fmt.Fprintf(&c.buf, "\tgoxsrv %q\n", ServerImportPath)
+		seen["goxsrv|"+ServerImportPath] = true
 	}
 
 	for _, imp := range c.resolvedImports {

@@ -3304,3 +3304,26 @@ func TestClientJSPreservesUnsentCheckedState(t *testing.T) {
 		}
 	}
 }
+
+func TestNewFromConfig(t *testing.T) {
+	tree := goxrouter.NewTree()
+	fsys := fstest.MapFS{"hello.txt": {Data: []byte("ok")}}
+	cfg := Manifest{
+		Lang:          "fr",
+		Title:         "MyApp",
+		TitleTemplate: "%s | MyApp",
+		Static:        "./public",
+		Transitions:   "fade",
+		HeadHTML:      `<meta name="theme-color" content="#000" />`,
+	}
+
+	app := NewFromConfig(cfg, tree, fsys)
+	if app.Lang != "fr" || app.Title != "MyApp" || app.TitleTemplate != "%s | MyApp" || app.Transitions != "fade" || app.HeadHTML != cfg.HeadHTML || app.StaticFS == nil {
+		t.Fatalf("unexpected App fields from NewFromConfig: %+v", app)
+	}
+
+	appDir := NewFromConfig(cfg, tree)
+	if appDir.StaticDir != "./public" {
+		t.Fatalf("expected StaticDir=./public when no staticFS is provided, got %q", appDir.StaticDir)
+	}
+}
