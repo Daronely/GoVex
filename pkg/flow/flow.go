@@ -262,18 +262,16 @@ func (f *Flow[S]) subscribe(ctx *goxrt.Context) {
 		return
 	}
 	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.subs == nil {
 		f.subs = make(map[*goxrt.Context]*sharedSubscription)
 	}
 	if _, already := f.subs[ctx]; already {
-		f.mu.Unlock()
 		return
 	}
 	sub := &sharedSubscription{}
 	f.subs[ctx] = sub
-	req := ctx.ReqCtx
-	f.mu.Unlock()
-	if req != nil && req.Done() != nil {
+	if req := ctx.ReqCtx; req != nil && req.Done() != nil {
 		sub.stop = context.AfterFunc(req, func() {
 			f.mu.Lock()
 			defer f.mu.Unlock()
