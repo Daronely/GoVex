@@ -288,3 +288,57 @@ func TestInitProjectFlowTemplate(t *testing.T) {
 		t.Fatalf("expected output binary at %s: %v", outBin, err)
 	}
 }
+
+func TestInitProjectFullstackTemplate(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "my-fullstack")
+	res, err := InitProject(InitOptions{
+		Dir:      dir,
+		Template: "fullstack",
+	})
+	if err != nil {
+		t.Fatalf("InitProject(fullstack) failed: %v", err)
+	}
+	if res.Template != "fullstack" {
+		t.Fatalf("expected template fullstack, got %q", res.Template)
+	}
+
+	for _, rel := range []string{
+		"main.go",
+		"server/services/status.go",
+		"server/api/routes.go",
+		"core/store/status.go",
+		"core/components/StatusCard.gox",
+	} {
+		if _, err := os.Stat(filepath.Join(dir, rel)); err != nil {
+			t.Fatalf("expected scaffolded file %s: %v", rel, err)
+		}
+	}
+
+	b, err := NewBuilder(dir)
+	if err != nil {
+		t.Fatalf("NewBuilder: %v", err)
+	}
+	if !b.HasCustomMain {
+		t.Fatalf("expected HasCustomMain=true for fullstack template")
+	}
+	checked, err := b.Check()
+	if err != nil {
+		t.Fatalf("b.Check on fullstack template failed: %v", err)
+	}
+	if checked != 5 {
+		t.Fatalf("expected 5 checked .gox files, got %d", checked)
+	}
+
+	b.ForceEmbeddedSDK = true
+	outBin := filepath.Join(dir, "dist", "fullstack-app")
+	stats, err := b.Build(outBin, false)
+	if err != nil {
+		t.Fatalf("b.Build(ForceEmbeddedSDK=true) on fullstack template failed: %v", err)
+	}
+	if stats.GoxCompiled != 5 {
+		t.Fatalf("expected 5 compiled .gox files, got %d", stats.GoxCompiled)
+	}
+	if _, err := os.Stat(outBin); err != nil {
+		t.Fatalf("expected output binary at %s: %v", outBin, err)
+	}
+}

@@ -60,8 +60,10 @@ func InitProject(opts InitOptions) (*InitResult, error) {
 		files = buildMinimalTemplate(modName, appTitle)
 	case "flow":
 		files = buildFlowTemplate(modName, appTitle)
+	case "fullstack":
+		files = buildFullstackTemplate(modName, appTitle)
 	default:
-		return nil, fmt.Errorf("unknown template %q (valid: \"app\", \"minimal\", \"flow\")", opts.Template)
+		return nil, fmt.Errorf("unknown template %q (valid: \"app\", \"minimal\", \"flow\", \"fullstack\")", opts.Template)
 	}
 	files = appendAIGuideFiles(files)
 
@@ -561,6 +563,313 @@ button.ghost {
 body.dark button.ghost {
     color: #7dd3fc;
     border-color: rgba(125, 211, 252, 0.28);
+}
+`,
+		},
+	}
+}
+
+func buildFullstackTemplate(modName, appTitle string) []scaffoldFile {
+	return []scaffoldFile{
+		{
+			relPath: "go.mod",
+			content: fmt.Sprintf("module %s\n\ngo 1.24\n", modName),
+		},
+		{
+			relPath: "_mod.gox",
+			content: `map {
+    layouts    -> "./core/layouts/"
+    pages      -> "./core/pages/"
+    components -> "./core/components/"
+    css        -> "./core/styles/"
+}
+`,
+		},
+		{
+			relPath: "_app.gox",
+			content: fmt.Sprintf(`mod __app__
+
+from "layouts" use { Main }
+from "pages"   use { Home, NotFound }
+
+app {
+    lang          = "en"
+    title         = %q
+    titleTemplate = %q
+    src           = "./core"
+    static        = "./public"
+    transitions   = "fade"
+    head (
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    )
+}
+
+routes {
+    layout Main
+
+    "/" -> Home
+    _   -> NotFound
+}
+`, appTitle, "%s | "+appTitle),
+		},
+		{
+			relPath: ".gitignore",
+			content: `.gox/
+dist/
+app
+go.work
+`,
+		},
+		{
+			relPath: "public/favicon.svg",
+			content: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0f172a"/>
+  <path d="M18 22h28v6H26v6h16v6H26v10h-8V22z" fill="#38bdf8"/>
+</svg>
+`,
+		},
+		{
+			relPath: "main.go",
+			content: fmt.Sprintf(`package main
+
+import (
+	"context"
+	"embed"
+	"io/fs"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	rootpkg "%s/.gox/gen/__app__"
+	"%s/server/api"
+	"github.com/newoxanamerym/GoVex/pkg/server"
+)
+
+//go:embed public
+var publicFS embed.FS
+
+func main() {
+	sub, _ := fs.Sub(publicFS, "public")
+	app := server.NewFromConfig(rootpkg.AppConfig(), rootpkg.BuildRouter(), sub)
+	api.Register(app)
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "3000"
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	log.Printf("listening on http://127.0.0.1:%%s", port)
+	if err := app.ListenAndServeContext(ctx, ":"+port, 10*time.Second); err != nil {
+		log.Fatal(err)
+	}
+}
+`, modName, modName),
+		},
+		{
+			relPath: "server/services/status.go",
+			content: "package services\n\nimport (\n\t\"runtime\"\n\t\"time\"\n)\n\n// StatusSnapshot holds backend runtime metadata shared between UI flows and HTTP handlers.\ntype StatusSnapshot struct {\n\tService   string `json:\"service\"`\n\tGoVersion string `json:\"goVersion\"`\n\tCheckedAt string `json:\"checkedAt\"`\n}\n\n// GetStatus returns the current backend status snapshot.\nfunc GetStatus(name string) StatusSnapshot {\n\treturn StatusSnapshot{\n\t\tService:   name,\n\t\tGoVersion: runtime.Version(),\n\t\tCheckedAt: time.Now().UTC().Format(time.RFC3339),\n\t}\n}\n",
+		},
+		{
+			relPath: "server/api/routes.go",
+			content: fmt.Sprintf(`package api
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"%s/server/services"
+	"github.com/newoxanamerym/GoVex/pkg/server"
+)
+
+// Register attaches custom HTTP API endpoints alongside GoVex routes.
+func Register(app *server.App) {
+	app.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = json.NewEncoder(w).Encode(services.GetStatus("ok"))
+	})
+}
+`, modName),
+		},
+		{
+			relPath: "core/theme/styles.go",
+			content: `package theme
+
+import "govex/styles"
+
+var Page = styles.Style{
+	MaxWidth: styles.Px(760),
+	Margin:   "0 auto",
+	Padding:  styles.Rem(2),
+}
+
+var Card = styles.Style{
+	Bg:        styles.Colors.White,
+	Border:    "1px solid #e2e8f0",
+	Radius:    styles.Px(12),
+	Padding:   styles.Rem(1.5),
+	MarginTop: styles.Rem(1),
+}
+
+var Btn = styles.Style{
+	Bg:         styles.Colors.Blue600,
+	Color:      styles.Colors.White,
+	Padding:    "0.5rem 1rem",
+	Radius:     styles.Px(8),
+	Border:     "none",
+	Cursor:     "pointer",
+	FontWeight: "600",
+}
+`,
+		},
+		{
+			relPath: "core/store/status.go",
+			content: fmt.Sprintf(`package store
+
+import (
+	"%s/server/services"
+	"github.com/newoxanamerym/GoVex/pkg/flow"
+)
+
+type StatusState struct {
+	Snapshot services.StatusSnapshot
+	Clicks   int
+}
+
+type StatusActions struct {
+	Refresh func()
+}
+
+var Status = flow.DefineSharedWithActions("app-status", StatusState{
+	Snapshot: services.GetStatus("ready"),
+}, func(c flow.Controller[StatusState]) StatusActions {
+	return StatusActions{
+		Refresh: func() {
+			c.Mutate(func(s *StatusState) {
+				s.Clicks++
+				s.Snapshot = services.GetStatus("ready")
+			})
+		},
+	}
+})
+`, modName),
+		},
+		{
+			relPath: "core/components/StatusCard.gox",
+			content: fmt.Sprintf(`mod components
+
+import (
+    "govex/runtime"
+    "%s/core/theme"
+)
+
+export component StatusCard(title string, children runtime.Children = nil) {
+    return (
+        <section style={theme.Card}>
+            <h2>{title}</h2>
+            @go(if children != nil {
+                <div>{children}</div>
+            })
+        </section>
+    )
+}
+`, modName),
+		},
+		{
+			relPath: "core/layouts/Main.gox",
+			content: `mod layouts
+
+import "govex/router"
+
+from "css" use "app.css"
+
+export component Main() {
+    return (
+        <div class="shell">
+            <header class="topbar">
+                <nav class="nav">
+                    <router.Link to="/">Home</router.Link>
+                    <a href="/api/health" target="_blank" rel="noopener noreferrer">/api/health</a>
+                </nav>
+            </header>
+            <main class="main">
+                <router.Outlet />
+            </main>
+        </div>
+    )
+}
+`,
+		},
+		{
+			relPath: "core/pages/Home.gox",
+			content: fmt.Sprintf(`mod pages
+
+import (
+    "govex/router"
+    "%s/core/store"
+    "%s/core/theme"
+)
+
+from "components" use { StatusCard }
+
+export component Home(nav *router.Nav) {
+    nav.SetTitle("Home")
+    flow status = store.Status
+
+    return (
+        <div style={theme.Page}>
+            <h1>%s</h1>
+            <StatusCard title="Fullstack Ready">
+                <p>Backend Go: {status.Data.Snapshot.GoVersion} · Refreshes: {status.Data.Clicks}</p>
+                <button type="button" style={theme.Btn} onClick={status.Actions.Refresh}>Refresh Status</button>
+            </StatusCard>
+        </div>
+    )
+}
+`, modName, modName, appTitle),
+		},
+		{
+			relPath: "core/pages/NotFound.gox",
+			content: `mod pages
+
+import "govex/router"
+
+export component NotFound(nav *router.Nav) {
+    ctx.SetStatus(404)
+    nav.SetTitle("Not Found")
+    return (
+        <div>
+            <h1>404</h1>
+            <p>Page not found. <router.Link to="/">Go home</router.Link></p>
+        </div>
+    )
+}
+`,
+		},
+		{
+			relPath: "core/styles/app.css",
+			content: `body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #f8fafc;
+    color: #0f172a;
+}
+.topbar {
+    border-bottom: 1px solid #e2e8f0;
+    background: #ffffff;
+    padding: 0.75rem 1.5rem;
+}
+.nav {
+    display: flex;
+    gap: 1rem;
+}
+.nav a {
+    color: #2563eb;
+    text-decoration: none;
+    font-weight: 500;
 }
 `,
 		},
