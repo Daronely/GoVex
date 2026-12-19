@@ -217,6 +217,8 @@ Vex and the LSP emit structured diagnostics across `.gox` and `_mod.gox` files:
 To accept nested JSX inside a component tag (`<Card><p>Hi</p></Card>`), declare a `children runtime.Children` parameter (optionally defaulting to `nil` so `<Card />` also works without children) and render `{children}` in the template:
 
 ```go
+import "govex/runtime"
+
 export component Card(title string, children runtime.Children = nil) {
     return (
         <div class="card">

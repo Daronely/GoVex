@@ -13,6 +13,16 @@ import (
 	"github.com/newoxanamerym/GoVex/internal/parser"
 )
 
+func (c *compiler) hasRuntimeImport() bool {
+	for _, imp := range c.file.GoImports {
+		switch imp.Path {
+		case "govex/runtime", "govex/pkg/runtime", "gox/runtime", "gox/pkg/runtime", "github.com/newoxanamerym/GoVex/pkg/runtime":
+			return true
+		}
+	}
+	return false
+}
+
 func (c *compiler) emitComponent(comp *parser.Component) error {
 	structName := comp.Name + "Component"
 	ctorName := "New" + comp.Name
@@ -60,6 +70,7 @@ func (c *compiler) emitComponent(comp *parser.Component) error {
 	}
 
 	// Constructor signature: NewTaskBoard(ctx *goxrt.Context, projectID int) *TaskBoardComponent
+	hasRuntimeImp := c.hasRuntimeImport()
 	fmt.Fprintf(&c.buf, "func %s(ctx *goxrt.Context", ctorName)
 	for _, p := range comp.Params {
 		name := p.Name
@@ -67,7 +78,7 @@ func (c *compiler) emitComponent(comp *parser.Component) error {
 			name = "_" // The same context is already the first parameter
 		}
 		typ := p.Type
-		if strings.TrimSpace(typ) == "runtime.Children" {
+		if strings.TrimSpace(typ) == "runtime.Children" && !hasRuntimeImp {
 			typ = "goxrt.Children"
 		}
 		fmt.Fprintf(&c.buf, ", %s %s", name, typ)
