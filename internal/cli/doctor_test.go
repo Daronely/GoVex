@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/newoxanamerym/GoVex/internal/modfile"
 )
 
 func TestDoctorHealthyProject(t *testing.T) {
@@ -124,5 +126,143 @@ func TestDoctorAcceptsMinimalScaffold(t *testing.T) {
 	}
 	if got := Doctor(dir); got != 0 {
 		t.Fatalf("Doctor returned %d for the minimal scaffold; want 0", got)
+	}
+}
+
+func TestDoctorFailsOnBrokenModGox(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "_app.gox"), []byte("mod app\n\nexport component App() { return <h1>Hello</h1>\n}"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module testapp\n\ngo 1.22\n"), 0o644)
+	// The alias points at a file that does not exist: modfile.Load must reject it.
+	if err := os.WriteFile(filepath.Join(dir, "_mod.gox"), []byte("map {\n    root -> \"./missing.gox\"\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if code := Doctor(dir); code == 0 {
+		t.Fatalf("Doctor returned 0 for _mod.gox with a missing target; want 1")
+	}
+}
+
+func TestDoctorFailsOnMalformedModGox(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "_app.gox"), []byte("mod app\n\nexport component App() { return <h1>Hello</h1>\n}"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module testapp\n\ngo 1.22\n"), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, "_mod.gox"), []byte("map {\n    root -> \"./App.gox\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if code := Doctor(dir); code == 0 {
+		t.Fatalf("Doctor returned 0 for unparsable _mod.gox; want 1")
+	}
+}
+
+func TestDoctorFailsOnMalformedModLock(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "_app.gox"), []byte("mod app\n\nexport component App() { return <h1>Hello</h1>\n}"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module testapp\n\ngo 1.22\n"), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, "_mod.gox"), []byte("map {\n    root -> \"./App.gox\"\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "App.gox"), []byte("mod app\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "_mod.lock"), []byte("{ not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if code := Doctor(dir); code == 0 {
+		t.Fatalf("Doctor returned 0 for malformed _mod.lock; want 1")
+	}
+}
+
+// writeLockedFixture installs one package on disk, locks it with its real
+// integrity hash, and returns the project dir plus the package's entry file.
+func writeLockedFixture(t *testing.T) (string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "_app.gox"), []byte("mod app\n\nexport component App() { return <h1>Hello</h1>\n}"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module testapp\n\ngo 1.22\n"), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, "_mod.gox"), []byte("map {\n    root -> \"./App.gox\"\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "App.gox"), []byte("mod app\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	pkgRel := ".gox/pkg/vex-toast-0.1.0"
+	pkgAbs := filepath.Join(dir, filepath.FromSlash(pkgRel))
+	if err := os.MkdirAll(pkgAbs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pkgAbs, "_mod.gox"), []byte("pkg {\n    name  -> \"vex-toast\"\n    entry -> \"./index.gox\"\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entry := filepath.Join(pkgAbs, "index.gox")
+	if err := os.WriteFile(entry, []byte("mod vex_toast\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	integrity, err := hashDirSHA256(pkgAbs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lf := &modfile.LockFile{
+		Version: 1,
+		Packages: map[string]modfile.LockedPackage{
+			"toast": {
+				Source:    "https://example.com/vex-toast-0.1.0.tar.gz",
+				Version:   "archive",
+				Integrity: integrity,
+				Path:      pkgRel,
+			},
+		},
+	}
+	if err := modfile.SaveLock(dir, lf); err != nil {
+		t.Fatal(err)
+	}
+	return dir, entry
+}
+
+func TestDoctorVerifiesPkgIntegrity(t *testing.T) {
+	dir, entry := writeLockedFixture(t)
+	if code := Doctor(dir); code != 0 {
+		t.Fatalf("Doctor returned %d for intact locked package; want 0", code)
+	}
+
+	// Tamper with the installed package: the recorded hash must no longer match.
+	if err := os.WriteFile(entry, []byte("mod vex_toast // tampered\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := Doctor(dir); code == 0 {
+		t.Fatalf("Doctor returned 0 for tampered locked package; want 1")
+	}
+
+	// Restore the entry and delete the package directory: missing must fail too.
+	if err := os.WriteFile(entry, []byte("mod vex_toast\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Dir(entry)); err != nil {
+		t.Fatal(err)
+	}
+	if code := Doctor(dir); code == 0 {
+		t.Fatalf("Doctor returned 0 for missing locked package; want 1")
+	}
+}
+
+func TestDoctorWarnsOnLockWithoutIntegrity(t *testing.T) {
+	dir, _ := writeLockedFixture(t)
+	lf, err := modfile.LoadLock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lp := lf.Packages["toast"]
+	lp.Integrity = ""
+	lf.Packages["toast"] = lp
+	if err := modfile.SaveLock(dir, lf); err != nil {
+		t.Fatal(err)
+	}
+	// A missing integrity hash is a warning, not a failure.
+	if code := Doctor(dir); code != 0 {
+		t.Fatalf("Doctor returned %d for lock entry without integrity hash; want 0", code)
 	}
 }

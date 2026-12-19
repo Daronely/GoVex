@@ -84,6 +84,14 @@ func RunAdd(args []string) error {
 		return err
 	}
 
+	// The installed tree under .gox/ is generated state: keep it out of git
+	// the way `govex init` scaffolds, without failing the add on the way.
+	if updated, gitErr := ensureGoxIgnored(absDir); gitErr != nil {
+		fmt.Printf("  %s .gitignore check skipped: %v\n", Yellow("!"), gitErr)
+	} else if updated {
+		fmt.Printf("  %s Added .gox/ to .gitignore (installed packages are build state)\n", Cyan("ℹ"))
+	}
+
 	fmt.Printf("  %s Added %s (%s) -> %s\n", Green("✓"), Bold(installed.alias), installed.version, installed.relPath)
 	if pkgGoMod, err := os.ReadFile(filepath.Join(absDir, filepath.FromSlash(installed.relPath), "go.mod")); err == nil {
 		_, directives, _ := parseUserGoMod(string(pkgGoMod))

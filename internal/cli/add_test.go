@@ -419,3 +419,73 @@ func TestSplitVersionSuffix(t *testing.T) {
 		}
 	}
 }
+
+// newAddProject scaffolds a minimal GoVex project (no .gitignore) that RunAdd
+// accepts: a valid manifest, entrypoint and go.mod.
+func newAddProject(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/demo\n\ngo 1.24\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "_mod.gox"), []byte("map {\n    root -> \"./core/App.gox\"\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "core"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "core", "App.gox"), []byte("mod app\n\nexport component App() {\n    return <h1>demo</h1>\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestRunAddEnsuresGoxIgnored(t *testing.T) {
+	archiveBytes := buildTestTarGz(t, map[string]string{
+		"vex-toast-0.1.0/_mod.gox": `pkg {
+    name  -> "vex-toast"
+    entry -> "./index.gox"
+}
+`,
+		"vex-toast-0.1.0/index.gox": "mod vex_toast\n",
+	})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/gzip")
+		_, _ = w.Write(archiveBytes)
+	}))
+	defer srv.Close()
+
+	cases := []struct {
+		name      string
+		gitignore string // initial .gitignore content; empty string means no file
+		want      string // expected .gitignore content after RunAdd
+	}{
+		{"creates .gitignore when absent", "", ".gox/\n"},
+		{"appends to existing .gitignore", "dist/\n*.exe\n", "dist/\n*.exe\n.gox/\n"},
+		{"appends after missing final newline", "dist/", "dist/\n.gox/\n"},
+		{"leaves already ignored untouched", ".gox/\ndist/\n", ".gox/\ndist/\n"},
+		{"accepts bare .gox entry", ".gox\n", ".gox\n"},
+		{"accepts root-anchored entry", "/.gox/\n", "/.gox/\n"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			projDir := newAddProject(t)
+			if tc.gitignore != "" {
+				if err := os.WriteFile(filepath.Join(projDir, ".gitignore"), []byte(tc.gitignore), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := RunAdd([]string{srv.URL + "/vex-toast-0.1.0.tar.gz", "--as", "toast", projDir}); err != nil {
+				t.Fatalf("RunAdd failed: %v", err)
+			}
+			got, err := os.ReadFile(filepath.Join(projDir, ".gitignore"))
+			if err != nil {
+				t.Fatalf("reading .gitignore after RunAdd: %v", err)
+			}
+			if string(got) != tc.want {
+				t.Fatalf(".gitignore = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
