@@ -24,6 +24,10 @@ func (c *compiler) emitView(w *bytes.Buffer, node parser.Node) error {
 		return nil
 	case *parser.ExprNode:
 		expr := translateExpr(n.Expr)
+		if c.childrenParams[strings.TrimSpace(expr)] {
+			fmt.Fprintf(w, "\t\tif err := goxrt.RenderChildren(w, %s); err != nil { return err }\n", expr)
+			return nil
+		}
 		fmt.Fprintf(w, "\t\tif err := goxrt.WriteEscaped(w, %s); err != nil { return err }\n", expr)
 		return nil
 	case *parser.GoBlockNode:
@@ -230,18 +234,38 @@ func (c *compiler) emitChildComponent(w *bytes.Buffer, el *parser.ElementNode) e
 	}
 
 	if ctor != "" {
+		hasChildrenSlot := false
+		for _, p := range targetParams {
+			if p.Name == "children" && isChildrenParamType(p.Type) {
+				hasChildrenSlot = true
+				break
+			}
+		}
+		childExpr := ""
 		if line, ok := firstContentLine(el.Children); ok {
-			if line == 0 {
-				line = el.Line
+			if !hasChildrenSlot {
+				if line == 0 {
+					line = el.Line
+				}
+				return diag.Diagnostic{
+					File:     c.diagFile(),
+					Line:     line,
+					Code:     "E034",
+					Severity: diag.Error,
+					Message:  fmt.Sprintf("component %q cannot show content placed inside it", el.Tag),
+					Hints:    []string{fmt.Sprintf("pass the content as a parameter, such as <%s title=\"...\" />, add \"children runtime.Children\" to %s, or move it out of <%s>", el.Tag, el.Tag, el.Tag)},
+				}
 			}
-			return diag.Diagnostic{
-				File:     c.diagFile(),
-				Line:     line,
-				Code:     "E034",
-				Severity: diag.Error,
-				Message:  fmt.Sprintf("component %q cannot show content placed inside it", el.Tag),
-				Hints:    []string{fmt.Sprintf("pass the content as a parameter, such as <%s title=\"...\" />, or move it out of <%s>", el.Tag, el.Tag)},
+			c.usesIO = true
+			var childBuf bytes.Buffer
+			childBuf.WriteString("func(w io.Writer) error {\n")
+			for _, ch := range el.Children {
+				if err := c.emitView(&childBuf, ch); err != nil {
+					return err
+				}
 			}
+			childBuf.WriteString("\t\t\treturn nil\n\t\t}")
+			childExpr = childBuf.String()
 		}
 		c.childCounter++
 		var propArgs []string
@@ -284,6 +308,8 @@ func (c *compiler) emitChildComponent(w *bytes.Buffer, el *parser.ElementNode) e
 			keyExpr = fmt.Sprintf("fmt.Sprintf(%q, __childSeq)", el.Tag+":#%d")
 		}
 		allArgs := []string{"ctx"}
+		var sigArgs []string
+		childrenArg := ""
 		if len(targetParams) > 0 {
 			// Attributes that name a parameter are consumed by that parameter;
 			// only the remaining values may fill params by position.
@@ -302,14 +328,31 @@ func (c *compiler) emitChildComponent(w *bytes.Buffer, el *parser.ElementNode) e
 				if c.isNavParamType(p.Type) {
 					if explicit, ok := attrByName[p.Name]; ok {
 						allArgs = append(allArgs, explicit)
+						sigArgs = append(sigArgs, explicit)
 					} else {
 						c.usesRouter = true
 						allArgs = append(allArgs, c.routerPkg()+".Use(ctx)")
 					}
 					continue
 				}
+				if p.Name == "children" && isChildrenParamType(p.Type) {
+					val := attrByName[p.Name]
+					if val == "" {
+						val = childExpr
+					}
+					if val == "" && p.Default != "" {
+						val = translateExpr(p.Default)
+					}
+					if val == "" {
+						val = "nil"
+					}
+					childrenArg = val
+					allArgs = append(allArgs, val)
+					continue
+				}
 				if explicit, ok := attrByName[p.Name]; ok {
 					allArgs = append(allArgs, explicit)
+					sigArgs = append(sigArgs, explicit)
 					continue
 				}
 				if isContextParamType(p.Type) {
@@ -334,13 +377,20 @@ func (c *compiler) emitChildComponent(w *bytes.Buffer, el *parser.ElementNode) e
 					}
 				}
 				allArgs = append(allArgs, propArgs[propIdx])
+				sigArgs = append(sigArgs, propArgs[propIdx])
 				consumed[propIdx] = true
 				propIdx++
 			}
 		} else {
 			allArgs = append(allArgs, propArgs...)
+			sigArgs = append(sigArgs, propArgs...)
 		}
-		sigExpr := "goxrt.PropsSig(" + strings.Join(propArgs, ", ") + ")"
+		sigExpr := "goxrt.PropsSig(" + strings.Join(sigArgs, ", ") + ")"
+		if hasChildrenSlot {
+			fmt.Fprintf(w, "\t\tif err := ctx.RenderChildWithChildren(w, %s, %s, %s, func() goxrt.Component { return %s(%s) }); err != nil { return err }\n",
+				keyExpr, sigExpr, childrenArg, ctor, strings.Join(allArgs, ", "))
+			return nil
+		}
 		if onServer {
 			fmt.Fprintf(w, "\t\tif err := ctx.RenderChildOnServer(w, %s, %s, func() goxrt.Component { return %s(%s) }); err != nil { return err }\n",
 				keyExpr, sigExpr, ctor, strings.Join(allArgs, ", "))

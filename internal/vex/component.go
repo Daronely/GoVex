@@ -21,15 +21,37 @@ func (c *compiler) emitComponent(comp *parser.Component) error {
 		ctorName = "new" + upperFirst(comp.Name)
 	}
 
+	hasChildrenParam := false
+	c.childrenParams = make(map[string]bool)
+	for _, p := range comp.Params {
+		if isChildrenParamType(p.Type) {
+			c.childrenParams[p.Name] = true
+			if p.Name == "children" {
+				hasChildrenParam = true
+			}
+		}
+	}
+
 	// Component wrapper struct implementing goxrt.Component
 	fmt.Fprintf(&c.buf, "type %s struct {\n", structName)
 	c.buf.WriteString("\tCtx    *goxrt.Context\n")
 	c.buf.WriteString("\trender func(w io.Writer) error\n")
+	if hasChildrenParam {
+		c.buf.WriteString("\tsetChildren func(goxrt.Children)\n")
+	}
 	c.buf.WriteString("}\n\n")
 
 	fmt.Fprintf(&c.buf, "func (c *%s) Render(w io.Writer) error {\n", structName)
 	c.buf.WriteString("\treturn c.render(w)\n")
 	c.buf.WriteString("}\n\n")
+
+	if hasChildrenParam {
+		fmt.Fprintf(&c.buf, "func (c *%s) SetChildren(ch goxrt.Children) {\n", structName)
+		c.buf.WriteString("\tif c.setChildren != nil {\n")
+		c.buf.WriteString("\t\tc.setChildren(ch)\n")
+		c.buf.WriteString("\t}\n")
+		c.buf.WriteString("}\n\n")
+	}
 
 	if css := c.collectCSS(comp); css != "" {
 		fmt.Fprintf(&c.buf, "func (c *%s) Styles() string {\n", structName)
@@ -44,13 +66,20 @@ func (c *compiler) emitComponent(comp *parser.Component) error {
 		if name == "ctx" && isContextParamType(p.Type) {
 			name = "_" // The same context is already the first parameter
 		}
-		fmt.Fprintf(&c.buf, ", %s %s", name, p.Type)
+		typ := p.Type
+		if strings.TrimSpace(typ) == "runtime.Children" {
+			typ = "goxrt.Children"
+		}
+		fmt.Fprintf(&c.buf, ", %s %s", name, typ)
 	}
 	fmt.Fprintf(&c.buf, ") *%s {\n", structName)
 	c.buf.WriteString("\tif ctx == nil {\n")
 	c.buf.WriteString("\t\tctx = goxrt.NewContext()\n")
 	c.buf.WriteString("\t}\n")
 	fmt.Fprintf(&c.buf, "\tcomp := &%s{Ctx: ctx}\n\n", structName)
+	if hasChildrenParam {
+		c.buf.WriteString("\tcomp.setChildren = func(ch goxrt.Children) { children = ch }\n\n")
+	}
 
 	c.intentComponent = comp.Name
 	c.intentFuncs = make(map[string]string)
