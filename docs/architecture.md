@@ -165,3 +165,65 @@ To give editors full Go type checking, hover docs, completion, and go-to-definit
 
 1. `shadow.go` translates each `.gox` buffer into a **1:1 line-preserving** shadow `.go` file (`colDeltas` maps column shifts where `mod` becomes `package` or `state`/`derived` become `:=`).
 2. `internal/lsp/server.go` handles GoX-native features (`from` completion scoped to `_mod.gox`, `.css` completions, component/CSS go-to-definition, and Vex/modfile diagnostics) and proxies Go expressions/imports to a managed `gopls` subprocess.
+
+---
+
+## Recommended Fullstack Project Structure (Optional)
+
+Small apps only need `_app.gox` and `core/`. For larger production apps with a separate backend layer (databases, search, background jobs, or custom HTTP endpoints), we recommend separating UI (`core/`) from backend Go packages (`server/`):
+
+```text
+mon-app/
+  go.mod
+  _mod.gox
+  _app.gox
+  public/                 # static assets (auto-served & embedded)
+  main.go                 # OPTIONAL: only needed for custom HTTP endpoints or workers
+
+  core/                   # UI & reactivity layer (GoVex)
+    layouts/              # .gox shells (Main, DocsLayout, ...)
+    pages/                # routed .gox pages
+    components/           # reusable .gox components
+    theme/                # typed palette & govex/styles
+    store/                # pkg/flow reactive state calling server/**
+
+  server/                 # Backend & business logic (plain Go packages)
+    docs/                 # catalog, navigation config, helpers
+    search/               # indexing & search engine (shared by core/store & /api/search)
+    api/                  # custom HTTP handlers (if needed)
+    db/ | cache/ | jobs/  # persistence, Redis, workers
+```
+
+### Why `server/` instead of `internal/` (when there is no `main.go`)
+
+- Without a root `main.go`, GoVex generates the entrypoint inside `.gox/_auto/` under the synthetic `__gox_internal__` module. Go forbids external modules from importing `<userMod>/internal/...` (caught by `govex check` as `E040`).
+- Putting shared backend packages in `server/` lets `core/store` and `.gox` components import them directly with zero duplication, whether or not you add a root `main.go`. If you prefer `internal/`, add a root `main.go` so generated code compiles inside your root Go module (`.gox/gen/`).
+
+### Avoiding `main.go` boilerplate with `server.NewFromConfig`
+
+When you add an optional `main.go` for custom HTTP routes or background workers, use `server.NewFromConfig` so you don't duplicate `_app.gox` settings (`Lang`, `Title`, `TitleTemplate`, `Transitions`, `HeadHTML`, `Static`):
+
+```go
+package main
+
+import (
+    "embed"
+    "io/fs"
+    "log"
+
+    rootpkg "mon-app/.gox/gen/__app__"
+    "github.com/newoxanamerym/GoVex/pkg/server"
+)
+
+//go:embed public
+var publicFS embed.FS
+
+func main() {
+    sub, _ := fs.Sub(publicFS, "public")
+    app := server.NewFromConfig(rootpkg.AppConfig(), rootpkg.BuildRouter(), sub)
+    app.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+        w.Write([]byte("ok"))
+    })
+    log.Fatal(app.ListenAndServe(":3000"))
+}
+```
