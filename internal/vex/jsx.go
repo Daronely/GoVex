@@ -24,9 +24,20 @@ func (c *compiler) emitView(w *bytes.Buffer, node parser.Node) error {
 		return nil
 	case *parser.ExprNode:
 		expr := translateExpr(n.Expr)
-		if c.childrenParams[strings.TrimSpace(expr)] {
+		trimmedExpr := strings.TrimSpace(expr)
+		if c.childrenParams[trimmedExpr] {
 			fmt.Fprintf(w, "\t\tif err := goxrt.RenderChildren(w, %s); err != nil { return err }\n", expr)
 			return nil
+		}
+		if len(trimmedExpr) >= 2 && trimmedExpr[0] == '<' && (trimmedExpr[1] == '>' || (trimmedExpr[1] >= 'a' && trimmedExpr[1] <= 'z') || (trimmedExpr[1] >= 'A' && trimmedExpr[1] <= 'Z')) {
+			return diag.Diagnostic{
+				File:     c.diagFile(),
+				Line:     n.Line,
+				Code:     "E039",
+				Severity: diag.Error,
+				Message:  fmt.Sprintf("JSX element %s inside {...} is not a Go expression", trimmedExpr),
+				Hints:    []string{"move JSX out of {...} or wrap control flow in @go(...)"},
+			}
 		}
 		fmt.Fprintf(w, "\t\tif err := goxrt.WriteEscaped(w, %s); err != nil { return err }\n", expr)
 		return nil
@@ -101,6 +112,14 @@ func (c *compiler) validateGoBlock(gb *parser.GoBlockNode) error {
 }
 
 func (c *compiler) emitElement(w *bytes.Buffer, el *parser.ElementNode) error {
+	if el.Tag == "" && !el.IsComponent {
+		for _, ch := range el.Children {
+			if err := c.emitView(w, ch); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	if el.IsComponent {
 		return c.emitChildComponent(w, el)
 	}

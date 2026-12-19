@@ -1708,3 +1708,41 @@ export component App(cond bool) {
 		t.Fatalf("expected E038 for bare literal in @go(...), got: %v", err)
 	}
 }
+
+func TestFragmentAndNestedGoBlock(t *testing.T) {
+	src := `mod app
+
+export component App(a bool, b bool) {
+	return (
+		<>
+			@go(if a {
+				@go(if b {
+					<span>nested</span>
+				})
+			})
+		</>
+	)
+}
+`
+	code, err := CompileSource(src, DefaultOptions())
+	if err != nil {
+		t.Fatalf("CompileSource failed: %v", err)
+	}
+	s := string(code)
+	if !strings.Contains(s, "if a {") || !strings.Contains(s, "if b {") || !strings.Contains(s, `"<span"`) {
+		t.Fatalf("unexpected compiled output:\n%s", s)
+	}
+}
+
+func TestJSXInsideExprReportsE039(t *testing.T) {
+	src := `mod app
+
+export component App() {
+	return <div>{<span>bad</span>}</div>
+}
+`
+	_, err := CompileSource(src, DefaultOptions())
+	if err == nil || !strings.Contains(err.Error(), "E039") {
+		t.Fatalf("expected E039 for JSX inside {...}, got: %v", err)
+	}
+}

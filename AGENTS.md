@@ -13,7 +13,7 @@ The full framework reference for AI assistants is `website/public/llms.txt` (ser
 ## Rules that prevent most mistakes
 
 - Anything computed from `state` or a `flow` must be a `derived` declaration, not `:=` (that runs once at mount; warning W033).
-- A component cannot take children (`<Card><p/></Card>` is E034): pass content as a parameter.
+- A component only accepts `<Card>...</Card>` children (otherwise E034) if it declares `children runtime.Children` (e.g. `children runtime.Children = nil` with `import "govex/runtime"`) and renders `{children}`.
 - `import` is for Go packages only. GoX components and CSS go through `from "<alias>" use ...` and the aliases in `_mod.gox`.
 - Every `<button>` needs `type`, every `<img>` an `alt`, every form field a label.
 - Do not change `state` from your own goroutine: use `ctx.Update(func() { ... })`.

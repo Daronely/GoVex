@@ -13,6 +13,21 @@ func (p *parser) parseElement() (*ElementNode, error) {
 		return nil, p.errf("expected '<' to start HTML/JSX element")
 	}
 
+	if p.peek() == '>' {
+		p.advance()
+		el := &ElementNode{
+			Start:     start,
+			OpenClose: p.pos - 1,
+			Line:      line,
+		}
+		children, err := p.parseChildren(el)
+		if err != nil {
+			return nil, err
+		}
+		el.Children, el.End = children, p.pos
+		return el, nil
+	}
+
 	tag := p.readTagName()
 	if tag == "" {
 		return nil, p.errf("expected tag name after '<'")
@@ -153,8 +168,8 @@ func (p *parser) parseChildren(el *ElementNode) ([]Node, error) {
 	var children []Node
 
 	for !p.eof() {
-		// Check for closing tag </closingTag>
-		if closingTag != "" && strings.HasPrefix(p.src[p.pos:], "</") {
+		// Check for closing tag </closingTag> (or </> for fragments where closingTag == "")
+		if strings.HasPrefix(p.src[p.pos:], "</") {
 			el.Close = p.pos
 			p.advance()
 			p.advance()
@@ -164,14 +179,11 @@ func (p *parser) parseChildren(el *ElementNode) ([]Node, error) {
 				return nil, p.errf("expected '>' after '</%s'", endTag)
 			}
 			if endTag != closingTag {
+				if closingTag == "" {
+					return nil, p.errf("mismatched closing tag </%s>, expected </>", endTag)
+				}
 				return nil, p.errf("mismatched closing tag </%s>, expected </%s>", endTag, closingTag)
 			}
-			return children, nil
-		}
-
-		// End of control-flow block `}`
-		if closingTag == "" && p.peek() == '}' {
-			p.advance()
 			return children, nil
 		}
 
@@ -335,8 +347,19 @@ func (p *parser) parseGoBlock() (*GoBlockNode, error) {
 			continue
 		}
 
-		// Detect embedded JSX element `<Tag...>` vs Go `<` comparison operator:
-		// A JSX element starts with `<` followed immediately by an ASCII letter,
+		// Support nested `@go(...)` inside `@go(...)` by flattening its segments.
+		if strings.HasPrefix(p.src[p.pos:], "@go") {
+			flushCode()
+			nested, err := p.parseGoBlock()
+			if err != nil {
+				return nil, err
+			}
+			gb.Segments = append(gb.Segments, nested.Segments...)
+			continue
+		}
+
+		// Detect embedded JSX element `<Tag...>` or fragment `<>` vs Go `<` comparison operator:
+		// A JSX element starts with `<` followed immediately by an ASCII letter or `>`,
 		// and is preceded by whitespace/start/`{`/`(`/`:`/`;` (not an identifier, number, `)`, `]`).
 		if ch == '<' && p.looksLikeJSXStart(codeBuf.String()) {
 			flushCode()
@@ -360,7 +383,7 @@ func (p *parser) looksLikeJSXStart(precedingCode string) bool {
 		return false
 	}
 	next := p.src[p.pos+1]
-	if !((next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z')) {
+	if next != '>' && !((next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z')) {
 		return false
 	}
 	// If preceded by a newline (new statement line), `<Tag` is a JSX element (not a Go `<` comparison).
