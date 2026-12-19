@@ -832,9 +832,124 @@ func (b *Builder) Build(outputBin string, devMode bool) (BuildStats, error) {
 	stats.GoBuildTime = time.Since(goStart)
 	stats.OutputPath = outputBin
 	if err != nil {
-		return stats, fmt.Errorf("go build failed:\n%s", strings.TrimSpace(string(out)))
+		return stats, fmt.Errorf("go build failed:\n%s", strings.TrimSpace(b.remapGoBuildErrors(string(out), buildDir)))
 	}
 	return stats, nil
+}
+
+// remapGoBuildErrors rewrites compiler error paths pointing at generated `*_gox.go` files
+// back to their originating `.gox` file and best-matching source line.
+func (b *Builder) remapGoBuildErrors(rawOut, buildDir string) string {
+	if len(b.sources) == 0 {
+		return rawOut
+	}
+	genToGox := make(map[string]string, len(b.sources))
+	for goxPath, src := range b.sources {
+		if src != nil && src.output != "" {
+			genToGox[filepath.Clean(src.output)] = goxPath
+		}
+	}
+	if len(genToGox) == 0 {
+		return rawOut
+	}
+
+	lines := strings.Split(rawOut, "\n")
+	goxCache := make(map[string][]string)
+	genCache := make(map[string][]string)
+	readLines := func(cache map[string][]string, p string) []string {
+		if ls, ok := cache[p]; ok {
+			return ls
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			cache[p] = nil
+			return nil
+		}
+		ls := strings.Split(string(data), "\n")
+		cache[p] = ls
+		return ls
+	}
+
+	for i, rawLine := range lines {
+		trimmed := strings.TrimSpace(rawLine)
+		parts := strings.SplitN(trimmed, ":", 4)
+		if len(parts) < 4 {
+			continue
+		}
+		genLineNum, err := strconv.Atoi(parts[1])
+		if err != nil || genLineNum <= 0 {
+			continue
+		}
+		if _, colErr := strconv.Atoi(parts[2]); colErr != nil {
+			continue
+		}
+		cand := parts[0]
+		if !filepath.IsAbs(cand) {
+			cand = filepath.Join(buildDir, cand)
+		}
+		goxPath, ok := genToGox[filepath.Clean(cand)]
+		if !ok {
+			continue
+		}
+		relGox, relErr := filepath.Rel(b.ProjectDir, goxPath)
+		if relErr != nil {
+			relGox = goxPath
+		}
+		mappedLine := mapGenLineToGox(
+			readLines(genCache, filepath.Clean(cand)),
+			genLineNum,
+			readLines(goxCache, goxPath),
+			strings.TrimSpace(parts[3]),
+		)
+		indent := rawLine[:len(rawLine)-len(strings.TrimLeft(rawLine, " \t"))]
+		lines[i] = fmt.Sprintf("%s%s:%d:%s:%s", indent, filepath.ToSlash(relGox), mappedLine, parts[2], parts[3])
+	}
+	return strings.Join(lines, "\n")
+}
+
+func mapGenLineToGox(genLines []string, genLineNum int, goxLines []string, errMsg string) int {
+	if len(goxLines) == 0 {
+		return 1
+	}
+	var needle string
+	if genLineNum >= 1 && genLineNum <= len(genLines) {
+		needle = strings.TrimSpace(genLines[genLineNum-1])
+	}
+	if needle != "" {
+		for i, gl := range goxLines {
+			if strings.TrimSpace(gl) == needle {
+				return i + 1
+			}
+		}
+	}
+	if fields := strings.Fields(errMsg); len(fields) > 0 {
+		tok := strings.Trim(fields[0], "`\"'():;,")
+		if len(tok) >= 2 && (strings.Contains(tok, ".") || isIdentToken(tok)) {
+			for i, gl := range goxLines {
+				if strings.Contains(gl, tok) {
+					return i + 1
+				}
+			}
+		}
+	}
+	if len(needle) > 6 {
+		prefix := needle[:min(len(needle), 16)]
+		for i, gl := range goxLines {
+			if strings.Contains(gl, prefix) {
+				return i + 1
+			}
+		}
+	}
+	return 1
+}
+
+func isIdentToken(s string) bool {
+	for i, r := range s {
+		if !(r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (i > 0 && r >= '0' && r <= '9')) {
+			return false
+		}
+	}
+	return s != ""
 }
 
 // findRootGox locates the project's entrypoint `.gox` file (`_app.gox` or `App.gox`):

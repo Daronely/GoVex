@@ -992,3 +992,38 @@ func main() {
 		t.Fatalf("missing built binary: %v", err)
 	}
 }
+
+func TestRemapGoBuildErrorsToGox(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(dir, "core"), 0o755)
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module remapapp\n\ngo 1.24\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "core", "App.gox"), []byte(`mod __app__
+
+type theme struct{}
+
+export component App() {
+	t := theme{}
+	return <div class={t.MissingField}>hi</div>
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := NewBuilder(dir)
+	if err != nil {
+		t.Fatalf("NewBuilder: %v", err)
+	}
+	_, err = b.Build(filepath.Join(t.TempDir(), "app"), false)
+	if err == nil {
+		t.Fatal("expected go build error for t.MissingField")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "core/App.gox:7:") {
+		t.Fatalf("expected error to point to core/App.gox:7:, got:\n%s", msg)
+	}
+	if strings.Contains(msg, "_gox.go:") {
+		t.Fatalf("expected generated *_gox.go path to be remapped, got:\n%s", msg)
+	}
+}
