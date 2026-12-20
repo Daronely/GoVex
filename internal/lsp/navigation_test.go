@@ -265,3 +265,37 @@ func TestPackageReexportDefinitionAndCompletion(t *testing.T) {
 		t.Fatalf("expected Check in exportedComponentsInDir(%s), got %+v", pkgDir, items)
 	}
 }
+
+func TestJSDocCommentFormattingAndDirIndexCache(t *testing.T) {
+	dir := t.TempDir()
+	compPath := filepath.Join(dir, "Alert.gox")
+	src := `mod ui
+
+/**
+ * Alert displays a banner message.
+ * @param label Banner text
+ */
+export component Alert(label string) {
+	return <p>{label}</p>
+}
+`
+	if err := os.WriteFile(compPath, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	decl := lookupComponentDecl(dir, "Alert")
+	if decl == nil {
+		t.Fatal("expected Alert decl")
+	}
+	md := decl.markdown()
+	if !strings.Contains(md, "Alert displays a banner message.") || !strings.Contains(md, "@param label Banner text") {
+		t.Fatalf("expected formatted JSDoc in markdown, got:\n%s", md)
+	}
+
+	// Second lookup returns cached entry.
+	idx1 := getDirIndex(dir)
+	idx2 := getDirIndex(dir)
+	if idx1 == nil || idx1 != idx2 {
+		t.Fatalf("expected getDirIndex to return cached pointer on unchanged directory")
+	}
+}

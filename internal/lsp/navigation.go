@@ -413,19 +413,61 @@ func (d *componentDecl) markdown() string {
 		params = append(params, param)
 	}
 	body := fmt.Sprintf("```gox\ncomponent %s(%s)\n```", c.Name, strings.Join(params, ", "))
-	lines := strings.Split(d.source, "\n")
-	end := c.Line - 1
-	start := end
-	for start > 0 && strings.HasPrefix(strings.TrimSpace(lines[start-1]), "//") {
-		start--
-	}
-	if start < end {
-		for i := start; i < end; i++ {
-			lines[i] = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(lines[i]), "//"))
-		}
-		body += "\n\n" + strings.Join(lines[start:end], "\n")
+	if doc := extractLeadingDocComment(d.source, c.Line); doc != "" {
+		body += "\n\n" + doc
 	}
 	return body
+}
+
+// extractLeadingDocComment extracts and formats `//` or `/** ... */` comments
+// immediately preceding 1-based declLine.
+func extractLeadingDocComment(source string, declLine int) string {
+	lines := strings.Split(source, "\n")
+	end := declLine - 1
+	if end <= 0 || end > len(lines) {
+		return ""
+	}
+	if strings.HasPrefix(strings.TrimSpace(lines[end-1]), "//") {
+		start := end
+		for start > 0 && strings.HasPrefix(strings.TrimSpace(lines[start-1]), "//") {
+			start--
+		}
+		out := make([]string, 0, end-start)
+		for i := start; i < end; i++ {
+			out = append(out, strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(lines[i]), "//")))
+		}
+		return strings.TrimSpace(strings.Join(out, "\n"))
+	}
+	if strings.HasSuffix(strings.TrimSpace(lines[end-1]), "*/") {
+		start := end - 1
+		for start >= 0 && !strings.Contains(lines[start], "/*") {
+			start--
+		}
+		if start < 0 {
+			return ""
+		}
+		out := make([]string, 0, end-start)
+		for i := start; i < end; i++ {
+			ln := strings.TrimSpace(lines[i])
+			if i == start {
+				if idx := strings.Index(ln, "/*"); idx >= 0 {
+					ln = strings.TrimSpace(ln[idx+2:])
+					ln = strings.TrimPrefix(ln, "*")
+				}
+			}
+			if i == end-1 {
+				if idx := strings.LastIndex(ln, "*/"); idx >= 0 {
+					ln = strings.TrimSpace(ln[:idx])
+				}
+			}
+			ln = strings.TrimSpace(strings.TrimPrefix(ln, "*"))
+			if ln != "" || (len(out) > 0 && i < end-1) {
+				out = append(out, ln)
+			}
+		}
+		return strings.TrimSpace(strings.Join(out, "\n"))
+	}
+	return ""
 }
 
 func navigationImports(text string) []parser.GoxImport {
@@ -537,17 +579,8 @@ func lookupComponentDecl(target, compName string) *componentDecl {
 		}
 		return findComponentDeclInFile(target, compName)
 	}
-	entries, err := os.ReadDir(target)
-	if err != nil {
-		return nil
-	}
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".gox") || modfile.IsModFile(e.Name()) {
-			continue
-		}
-		if loc := findComponentDeclInFile(filepath.Join(target, e.Name()), compName); loc != nil {
-			return loc
-		}
+	if idx := getDirIndex(target); idx != nil {
+		return idx.decls[compName]
 	}
 	return nil
 }
