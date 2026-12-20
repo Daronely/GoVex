@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/newoxanamerym/GoVex/internal/modfile"
 	"github.com/newoxanamerym/GoVex/internal/parser"
@@ -88,47 +89,142 @@ func cssFilesInDir(dir string) []string {
 	return files
 }
 
-func exportedComponentsInDir(dir string) []completionItem {
-	if pkgMF, ok := loadPackageMod(dir); ok {
-		return packageExportedComponents(pkgMF)
-	}
-	entries, err := os.ReadDir(dir)
+type dirIndexEntry struct {
+	mtimes map[string]int64
+	items  []completionItem
+	decls  map[string]*componentDecl
+}
+
+var (
+	dirIndexMu    sync.RWMutex
+	dirIndexCache = make(map[string]*dirIndexEntry)
+)
+
+func getDirIndex(dir string) *dirIndexEntry {
+	cleanDir := filepath.Clean(dir)
+	entries, err := os.ReadDir(cleanDir)
 	if err != nil {
 		return nil
 	}
-	var items []completionItem
+	mtimes := make(map[string]int64, len(entries))
+	var names []string
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".gox") || modfile.IsModFile(e.Name()) {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		info, infoErr := e.Info()
+		if infoErr != nil {
+			continue
+		}
+		mtimes[e.Name()] = info.ModTime().UnixNano()
+		names = append(names, e.Name())
+	}
+
+	dirIndexMu.RLock()
+	if cached, ok := dirIndexCache[cleanDir]; ok && len(cached.mtimes) == len(mtimes) {
+		same := true
+		for k, v := range mtimes {
+			if cv, exists := cached.mtimes[k]; !exists || cv != v {
+				same = false
+				break
+			}
+		}
+		if same {
+			dirIndexMu.RUnlock()
+			return cached
+		}
+	}
+	dirIndexMu.RUnlock()
+
+	sort.Strings(names)
+	var items []completionItem
+	decls := make(map[string]*componentDecl)
+	for _, name := range names {
+		fullPath := filepath.Join(cleanDir, name)
+		data, err := os.ReadFile(fullPath)
 		if err != nil {
 			continue
 		}
-		f, err := parser.Parse(string(data))
+		src := string(data)
+		f, err := parser.Parse(src)
 		if err != nil {
 			continue
 		}
 		for _, c := range f.Components {
+			if _, exists := decls[c.Name]; !exists {
+				lineIdx := c.Line - 1
+				if lineIdx < 0 {
+					lineIdx = 0
+				}
+				decls[c.Name] = &componentDecl{
+					component: c,
+					source:    src,
+					location: map[string]any{
+						"uri": pathToFileURI(fullPath),
+						"range": lspRange{
+							Start: lspPosition{Line: lineIdx, Character: 0},
+							End:   lspPosition{Line: lineIdx, Character: len(c.Name) + 20},
+						},
+					},
+				}
+			}
 			if c.Exported {
 				items = append(items, completionItem{
 					Label:  c.Name,
 					Kind:   7,
-					Detail: fmt.Sprintf("component from %s (mod %s)", e.Name(), f.Module),
+					Detail: fmt.Sprintf("component from %s (mod %s)", name, f.Module),
 				})
 			}
 		}
 		for _, rb := range f.Routes {
+			if rb.Name != "" {
+				if _, exists := decls[rb.Name]; !exists {
+					lineIdx := rb.Line - 1
+					if lineIdx < 0 {
+						lineIdx = 0
+					}
+					decls[rb.Name] = &componentDecl{
+						source: src,
+						location: map[string]any{
+							"uri": pathToFileURI(fullPath),
+							"range": lspRange{
+								Start: lspPosition{Line: lineIdx, Character: 0},
+								End:   lspPosition{Line: lineIdx, Character: len(rb.Name) + 20},
+							},
+						},
+					}
+				}
+			}
 			if rb.Exported && rb.Name != "" {
 				items = append(items, completionItem{
 					Label:  rb.Name,
 					Kind:   9,
-					Detail: fmt.Sprintf("routes from %s (mod %s)", e.Name(), f.Module),
+					Detail: fmt.Sprintf("routes from %s (mod %s)", name, f.Module),
 				})
 			}
 		}
 	}
-	return items
+
+	entry := &dirIndexEntry{
+		mtimes: mtimes,
+		items:  items,
+		decls:  decls,
+	}
+	dirIndexMu.Lock()
+	dirIndexCache[cleanDir] = entry
+	dirIndexMu.Unlock()
+	return entry
+}
+
+func exportedComponentsInDir(dir string) []completionItem {
+	if pkgMF, ok := loadPackageMod(dir); ok {
+		return packageExportedComponents(pkgMF)
+	}
+	idx := getDirIndex(dir)
+	if idx == nil {
+		return nil
+	}
+	return idx.items
 }
 
 func findModFileUp(startDir string) *modfile.ModFile {
