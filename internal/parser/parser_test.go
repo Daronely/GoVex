@@ -669,6 +669,38 @@ export component Bad(size int =) { return <div /> }
 	}
 }
 
+func TestParseComponentParamTypes(t *testing.T) {
+	const prefix = "mod app\nexport component Item("
+	const suffix = ") { return <div /> }\n"
+
+	for _, tt := range []struct {
+		name   string
+		params string
+	}{
+		{"trailing name without a type", "a int = 1, b"},
+		{"block comment after untyped name", "a int, b /* note */"},
+		{"line comment after untyped name", "a int, b // note\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse(prefix + tt.params + suffix)
+			if err == nil || !strings.Contains(err.Error(), `expected type for component parameter "b"`) {
+				t.Fatalf("Parse error = %v, want missing type for b", err)
+			}
+		})
+	}
+
+	t.Run("grouped types and default with comments in the signature", func(t *testing.T) {
+		file, err := Parse(prefix + `a /* = , ) */, b int, label string = "/* // */"` + suffix)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []Param{{Name: "a", Type: "int"}, {Name: "b", Type: "int"}, {Name: "label", Type: "string", Default: `"/* // */"`}}
+		if got := file.Components[0].Params; !reflect.DeepEqual(got, want) {
+			t.Fatalf("params = %+v, want %+v", got, want)
+		}
+	})
+}
+
 func TestParseMultiValueDerived(t *testing.T) {
 	src := `mod app
 
