@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 
@@ -19,6 +20,24 @@ import (
 
 // Version is set at build time via -ldflags "-X main.Version=...".
 var Version = "dev"
+
+func resolveVersion() string {
+	modVersion := ""
+	if info, ok := debug.ReadBuildInfo(); ok {
+		modVersion = info.Main.Version
+	}
+	return resolveVersionFrom(Version, modVersion)
+}
+
+func resolveVersionFrom(ldflagsVersion, moduleVersion string) string {
+	if ldflagsVersion != "" && ldflagsVersion != "dev" {
+		return ldflagsVersion
+	}
+	if moduleVersion != "" && moduleVersion != "(devel)" {
+		return moduleVersion
+	}
+	return "dev"
+}
 
 func main() {
 	os.Exit(run(os.Args[1:]))
@@ -140,7 +159,7 @@ func run(args []string) int {
 			return 1
 		}
 	case "version", "-v", "--version":
-		fmt.Printf("govex %s\n", Version)
+		fmt.Printf("govex %s\n", resolveVersion())
 	case "help", "-h", "--help":
 		printUsage()
 	default:

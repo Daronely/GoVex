@@ -42,11 +42,21 @@ func invokeCLI(t *testing.T, args ...string) (int, string, string) {
 }
 
 func TestCLIUsageAndVersion(t *testing.T) {
+	wantVersion := resolveVersion()
 	for _, arg := range []string{"version", "-v", "--version"} {
 		code, out, errOut := invokeCLI(t, arg)
-		if code != 0 || out != "govex "+Version+"\n" || errOut != "" {
+		if code != 0 || out != "govex "+wantVersion+"\n" || errOut != "" {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q", arg, code, out, errOut)
 		}
+	}
+	if got := resolveVersionFrom("v0.3.1", "v0.3.0"); got != "v0.3.1" {
+		t.Errorf("ldflags should take precedence, got %q", got)
+	}
+	if got := resolveVersionFrom("dev", "v0.3.0"); got != "v0.3.0" {
+		t.Errorf("module version should be used for go install, got %q", got)
+	}
+	if got := resolveVersionFrom("dev", "(devel)"); got != "dev" {
+		t.Errorf("local devel build should fall back to dev, got %q", got)
 	}
 	for _, arg := range []string{"help", "-h", "--help"} {
 		code, out, errOut := invokeCLI(t, arg)
