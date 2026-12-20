@@ -16,6 +16,7 @@ var homeContributors = []contributor{
 	{"mrigankad", "240449485"},
 	{"jay23606", "4602056"},
 	{"Samri-A", "146061887"},
+	{"loaff123", "133622825"},
 }
 
 // CommunityBand renders the contributors showcase and contribution CTA.
