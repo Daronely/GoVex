@@ -17,6 +17,13 @@ type EmittedEvent struct {
 	Payload any    `json:"payload,omitempty"`
 }
 
+// ClientEffect registers a scoped browser JavaScript snippet executed on component mount.
+// Returning a function from the JS snippet registers an automatic unmount/cleanup hook.
+type ClientEffect struct {
+	Key  string `json:"key"`
+	Code string `json:"code"`
+}
+
 // Children renders nested JSX passed inside a component tag (<Card>...</Card>).
 type Children = func(io.Writer) error
 
@@ -91,6 +98,8 @@ type Context struct {
 	binderScope  map[string]string // Scope that registered each binder, so it can be pruned with its component
 	mounted      map[string]bool   // Scopes whose OnMount callback has already fired
 	emitted      []EmittedEvent
+	effects      []ClientEffect
+	effectSeq    int
 	viewport     Viewport
 	usesViewport bool
 	batchDepth   int
@@ -124,6 +133,8 @@ func (c *Context) BeginRender() {
 	c.styleRules = make(map[string]string)
 	c.styleOrder = nil
 	c.usesViewport = false
+	c.effects = nil
+	c.effectSeq = 0
 	c.evtSeq = 0 // The same page gets the same IDs, so a patch holds only what changed
 	c.Status = 0
 	c.pageHead = nil
