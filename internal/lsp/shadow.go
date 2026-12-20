@@ -73,6 +73,9 @@ func buildShadowGo(goxText string) shadowDoc {
 	htmlParenDepth := 0
 	inGoBlock := false
 	goBlockParenDepth := 0
+	goJSXTagKind := 0
+	goJSXElemDepth := 0
+	goJSXBraceDepth := 0
 	importDepth := 0
 	inComponent := false
 	compBraceDepth := 0
@@ -167,11 +170,17 @@ func buildShadowGo(goxText string) shadowDoc {
 				goBlockParenDepth += countParenDelta(line)
 				if goBlockParenDepth <= 0 {
 					inGoBlock = false
+					goJSXTagKind = 0
+					goJSXElemDepth = 0
+					goJSXBraceDepth = 0
 					out[i] = stripClosingGoBlockParen(line, prevDepth)
 					continue
 				}
-				// Strip any inline JSX tags inside @go(...) while keeping Go statements & {expr}
-				if strings.HasPrefix(trimmed, "<") {
+				// Strip any inline JSX tags (including multiline attributes/children)
+				// inside @go(...) while keeping Go statements & {expr}.
+				inJSX := goJSXTagKind != 0 || goJSXElemDepth > 0 || strings.HasPrefix(trimmed, "<")
+				updateGoJSXState(line, &goJSXTagKind, &goJSXElemDepth, &goJSXBraceDepth)
+				if inJSX {
 					out[i] = extractGoExprStatements(line)
 				} else {
 					out[i] = line
@@ -764,4 +773,51 @@ func stripClosingGoBlockParen(line string, prevDepth int) string {
 		return extractGoExprStatements(before)
 	}
 	return before + " " + line[closeIdx+1:]
+}
+
+// updateGoJSXState updates multiline JSX tag and element nesting state across
+// lines inside `@go(...)` so multiline JSX attributes and children are
+// sanitized rather than emitted as raw Go.
+func updateGoJSXState(line string, tagKind, elemDepth, braceDepth *int) {
+	for i := 0; i < len(line); i++ {
+		ch := line[i]
+		if ch == '"' || ch == '\'' || ch == '`' {
+			i = skipStringLiteral(line, i) - 1
+			continue
+		}
+		if *tagKind == 0 {
+			if ch == '<' && i+1 < len(line) {
+				next := line[i+1]
+				if next == '/' {
+					*tagKind = 2
+					i++
+				} else if next == '>' || (next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') {
+					*tagKind = 1
+				}
+			}
+			continue
+		}
+		if ch == '{' {
+			*braceDepth++
+			continue
+		}
+		if ch == '}' {
+			if *braceDepth > 0 {
+				*braceDepth--
+			}
+			continue
+		}
+		if *braceDepth == 0 && ch == '>' {
+			if *tagKind == 1 {
+				if i == 0 || line[i-1] != '/' {
+					*elemDepth++
+				}
+			} else if *tagKind == 2 {
+				if *elemDepth > 0 {
+					*elemDepth--
+				}
+			}
+			*tagKind = 0
+		}
+	}
 }

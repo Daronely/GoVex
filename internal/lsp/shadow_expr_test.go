@@ -196,6 +196,104 @@ export component Board() {
 	}
 }
 
+func TestAtGoMultilineJSXDefinitionAndCompletionWithGopls(t *testing.T) {
+	if _, err := exec.LookPath("gopls"); err != nil {
+		t.Skip("gopls not installed")
+	}
+
+	dir := t.TempDir()
+	goMod := "module example.com/app\n\ngo 1.22\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(goMod), 0644); err != nil {
+		t.Fatal(err)
+	}
+	typesGo := `package app
+
+type ThemeSet struct {
+	IconBtn string
+}
+
+func GetTheme(dark bool) ThemeSet {
+	return ThemeSet{IconBtn: "btn"}
+}
+
+type NavActions struct{}
+
+func (NavActions) ToggleMobileSidebar() {}
+
+type NavFlow struct {
+	Actions NavActions
+}
+
+var NavFlowVal = NavFlow{}
+`
+	if err := os.WriteFile(filepath.Join(dir, "types.go"), []byte(typesGo), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	srv := NewServer(bytes.NewBuffer(nil), io.Discard)
+	defer func() {
+		if srv.gopls != nil {
+			srv.gopls.CloseAll()
+		}
+	}()
+
+	gox := `mod app
+
+export component Header(showSidebarToggle bool) {
+	flow navState = NavFlowVal
+	derived t = GetTheme(true)
+	return (
+		<div>
+			@go(if showSidebarToggle {
+				<button
+					type="button"
+					style={t.IconBtn}
+					onClick={() => navState.Actions.ToggleMobileSidebar()}
+					aria-label="Toggle documentation menu"
+				>
+					<span />
+				</button>
+			})
+		</div>
+	)
+}`
+	uri := pathToFileURI(filepath.Join(dir, "Header.gox"))
+	srv.docs[uri] = gox
+
+	lines := strings.Split(gox, "\n")
+
+	// 1. Go-to-definition on t.IconBtn inside multiline <button> in @go(...)
+	iconLine := 10
+	iconCol := strings.Index(lines[iconLine], "IconBtn") + 2
+	if loc := srv.definition(uri, iconLine, iconCol); loc == nil {
+		t.Fatalf("expected non-nil definition for t.IconBtn inside multiline @go JSX")
+	}
+
+	// 2. Go-to-definition on navState.Actions.ToggleMobileSidebar inside multiline <button> in @go(...)
+	clickLine := 11
+	clickCol := strings.Index(lines[clickLine], "ToggleMobileSidebar") + 2
+	if loc := srv.definition(uri, clickLine, clickCol); loc == nil {
+		t.Fatalf("expected non-nil definition for ToggleMobileSidebar inside multiline @go JSX")
+	}
+
+	// 3. Completion on navState.Actions.() inside multiline <button> in @go(...)
+	goxTyping := strings.Replace(gox, "navState.Actions.ToggleMobileSidebar()", "navState.Actions.()", 1)
+	srv.docs[uri] = goxTyping
+	compLines := strings.Split(goxTyping, "\n")
+	compCol := strings.Index(compLines[clickLine], "navState.Actions.") + len("navState.Actions.")
+	items := srv.complete(uri, clickLine, compCol)
+	foundToggle := false
+	for _, it := range items {
+		if it.Label == "ToggleMobileSidebar" {
+			foundToggle = true
+			break
+		}
+	}
+	if !foundToggle {
+		t.Fatalf("expected ToggleMobileSidebar completion inside multiline @go JSX, got %+v", items)
+	}
+}
+
 func TestBuildShadowGoPreservesDirectiveLookalikes(t *testing.T) {
 	input := []string{
 		"mod App",
