@@ -596,3 +596,30 @@ func TestCompileAtRulesIfMissingSkipsExisting(t *testing.T) {
 		t.Fatalf("expected only @keyframes pop, got keys=%v rules=%v", keys, rules)
 	}
 }
+
+func TestScrollMarginFilterAndTextDecorationColor(t *testing.T) {
+	base := Style{
+		ScrollMarginTop:     "5rem",
+		Filter:              "blur(12px)",
+		TextDecoration:      "underline",
+		TextDecorationColor: "#38bdf8",
+	}
+	css := base.CSS()
+	for _, want := range []string{
+		"scroll-margin-top:5rem;",
+		"filter:blur(12px);",
+		"text-decoration:underline;",
+		"text-decoration-color:#38bdf8;",
+	} {
+		if !strings.Contains(css, want) {
+			t.Fatalf("CSS() = %q, missing %q", css, want)
+		}
+	}
+
+	merged := base.Merge(Style{Filter: "blur(24px)", TextDecorationColor: "#0ea5e9"}).CSS()
+	for _, want := range []string{"scroll-margin-top:5rem;", "filter:blur(24px);", "text-decoration-color:#0ea5e9;"} {
+		if !strings.Contains(merged, want) {
+			t.Fatalf("merged CSS() = %q, missing %q", merged, want)
+		}
+	}
+}
