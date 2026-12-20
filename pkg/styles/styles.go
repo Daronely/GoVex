@@ -48,16 +48,17 @@ type Style struct {
 	ObjectFit   string
 	AspectRatio string
 
-	Margin        string
-	MarginTop     string
-	MarginRight   string
-	MarginBottom  string
-	MarginLeft    string
-	Padding       string
-	PaddingTop    string
-	PaddingRight  string
-	PaddingBottom string
-	PaddingLeft   string
+	Margin          string
+	MarginTop       string
+	ScrollMarginTop string
+	MarginRight     string
+	MarginBottom    string
+	MarginLeft      string
+	Padding         string
+	PaddingTop      string
+	PaddingRight    string
+	PaddingBottom   string
+	PaddingLeft     string
 
 	Bg             string
 	Color          string
@@ -71,6 +72,7 @@ type Style struct {
 	Radius         string
 	Shadow         string
 	BackdropFilter string
+	Filter         string
 	MixBlendMode   string
 	Opacity        string
 	Content        string
@@ -96,6 +98,7 @@ type Style struct {
 	FontVariantNumeric  string
 	TextAlign           string
 	TextDecoration      string
+	TextDecorationColor string
 	TextUnderlineOffset string
 	TextTransform       string
 	TextShadow          string
@@ -210,6 +213,7 @@ func (s *Style) appendCSS(dst []byte) []byte {
 
 	writeProp("margin", s.Margin)
 	writeProp("margin-top", s.MarginTop)
+	writeProp("scroll-margin-top", s.ScrollMarginTop)
 	writeProp("margin-right", s.MarginRight)
 	writeProp("margin-bottom", s.MarginBottom)
 	writeProp("margin-left", s.MarginLeft)
@@ -231,6 +235,7 @@ func (s *Style) appendCSS(dst []byte) []byte {
 	writeProp("border-radius", s.Radius)
 	writeProp("box-shadow", s.Shadow)
 	writeProp("backdrop-filter", s.BackdropFilter)
+	writeProp("filter", s.Filter)
 	writeProp("mix-blend-mode", s.MixBlendMode)
 	writeProp("opacity", s.Opacity)
 	writeProp("content", s.Content)
@@ -256,6 +261,7 @@ func (s *Style) appendCSS(dst []byte) []byte {
 	writeProp("font-variant-numeric", s.FontVariantNumeric)
 	writeProp("text-align", s.TextAlign)
 	writeProp("text-decoration", s.TextDecoration)
+	writeProp("text-decoration-color", s.TextDecorationColor)
 	writeProp("text-underline-offset", s.TextUnderlineOffset)
 	writeProp("text-transform", s.TextTransform)
 	writeProp("text-shadow", s.TextShadow)

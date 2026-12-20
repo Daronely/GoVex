@@ -125,6 +125,20 @@ from "css" use { "reset.css", "theme.css" }
   })
   ```
   Delivers one-shot events in the next WebSocket patch and dispatches them in the browser as `window.dispatchEvent(new CustomEvent("gox:" + name, { detail: payload }))`.
+- **Scoped client JS lifecycle (`ctx.ClientEffect`)**:
+  ```go
+  ctx.ClientEffect(`
+      const onKey = (e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+              e.preventDefault();
+              document.getElementById("search")?.focus();
+          }
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+  `)
+  ```
+  Runs the JS snippet when the component mounts in the browser and automatically invokes the returned cleanup function (`return () => ...`) when the component unmounts or the user navigates away (ideal for `Cmd+K` shortcuts, `IntersectionObserver` scroll-spy, `beforeinstallprompt`, `pagehide`, or `window.addEventListener("message", ...)`). Use `ctx.ClientEffectKey(key, js)` to re-run cleanup + mount whenever `key` changes.
 - **JSX fragments (`<>...</>`) & nested `@go(...)`**:
   Return multiple sibling nodes or control-flow blocks without extra wrapper elements using `<>...</>`, and nest `@go(...)` blocks cleanly inside other `@go(...)` blocks.
 - **Decentralized global/session flows (`flow`, `derived flow`)**:

@@ -316,7 +316,7 @@ load := func() {
 }
 go load()
 ```
-`ctx` is the `*runtime.Context` available in components (`ctx.OnMount(func() { ... })` runs once on first mount; `ctx.Emit(name, payload)` dispatches a browser `CustomEvent("gox:" + name, { detail: payload })` on the next patch). Stop long loops when `ctx.ReqCtx.Done()` closes.
+`ctx` is the `*runtime.Context` available in components (`ctx.OnMount(func() { ... })` runs once on first mount; `ctx.Emit(name, payload)` dispatches a browser `CustomEvent("gox:" + name, { detail: payload })` on the next patch; `ctx.ClientEffect(js)` runs scoped browser JS on mount and calls any returned cleanup `() => ...` on unmount). Stop long loops when `ctx.ReqCtx.Done()` closes.
 - Conditional CSS classes: `styles.Cx("btn", styles.If(active, "active"))`.
 - Multi-value `derived val, ok = fn()`, JSX fragments `<>...</>`, and nested `@go(...)` are supported.
 

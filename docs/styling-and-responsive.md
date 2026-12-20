@@ -37,15 +37,15 @@ Use the fields below for CSS declarations. Each accepts a string, and `Style.CSS
 | Size | `Width`, `Height`, `MinWidth`, `MaxWidth`, `MinHeight`, `MaxHeight` |
 | Position | `Position`, `Inset`, `Top`, `Right`, `Bottom`, `Left`, `ZIndex` |
 | Box model | `Overflow`, `OverflowX`, `OverflowY`, `BoxSizing`, `ObjectFit`, `AspectRatio` |
-| Margins | `Margin`, `MarginTop`, `MarginRight`, `MarginBottom`, `MarginLeft` |
+| Margins | `Margin`, `MarginTop`, `MarginRight`, `MarginBottom`, `MarginLeft`, `ScrollMarginTop` |
 | Padding | `Padding`, `PaddingTop`, `PaddingRight`, `PaddingBottom`, `PaddingLeft` |
 | Borders | `Border`, `BorderTop`, `BorderRight`, `BorderBottom`, `BorderLeft`, `BorderColor`, `BorderCollapse`, `Radius` |
-| Color and effects | `Bg`, `Color`, `Shadow`, `BackdropFilter`, `MixBlendMode`, `Opacity`, `ClipPath` |
+| Color and effects | `Bg`, `Color`, `Shadow`, `BackdropFilter`, `Filter`, `MixBlendMode`, `Opacity`, `ClipPath` |
 | Interaction | `Content`, `Cursor`, `PointerEvents`, `Visibility`, `UserSelect`, `Resize`, `Appearance`, `AccentColor`, `ListStyle` |
 | Outline | `Outline`, `OutlineColor`, `OutlineOffset` |
 | Motion | `Transform`, `Transition`, `Animation` |
 | Font | `FontFamily`, `FontSize`, `FontWeight`, `FontStyle`, `FontVariantNumeric` |
-| Text | `TextAlign`, `TextDecoration`, `TextUnderlineOffset`, `TextTransform`, `TextShadow`, `LineHeight`, `LetterSpacing`, `VerticalAlign` |
+| Text | `TextAlign`, `TextDecoration`, `TextDecorationColor`, `TextUnderlineOffset`, `TextTransform`, `TextShadow`, `LineHeight`, `LetterSpacing`, `VerticalAlign` |
 | Wrapping | `WhiteSpace`, `TextOverflow`, `OverflowWrap`, `WordBreak` |
 | Containers | `ContainerType`, `ContainerName` |
 

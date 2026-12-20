@@ -377,6 +377,45 @@
       if (trackViewport) sendViewport(true);
     };
 
+    const activeEffects = new Map();
+    const syncClientEffects = (effects) => {
+      if (!Array.isArray(effects)) return;
+      const next = new Map();
+      for (const fx of effects) {
+        if (!fx || typeof fx.key !== "string" || typeof fx.code !== "string") continue;
+        next.set(fx.key, fx.code);
+      }
+      for (const [key, entry] of activeEffects.entries()) {
+        if (!next.has(key) || next.get(key) !== entry.code) {
+          if (typeof entry.cleanup === "function") {
+            try { entry.cleanup(); } catch (err) { console.error("GoVex effect cleanup:", err); }
+          }
+          activeEffects.delete(key);
+        }
+      }
+      for (const [key, code] of next.entries()) {
+        if (activeEffects.has(key)) continue;
+        let cleanup = null;
+        try {
+          const res = new Function(code)();
+          if (typeof res === "function") cleanup = res;
+        } catch (err) {
+          console.error("GoVex effect error:", err);
+        }
+        activeEffects.set(key, { code, cleanup });
+      }
+    };
+    if (!window.__goxEffectUnload) {
+      window.__goxEffectUnload = true;
+      window.addEventListener("beforeunload", () => {
+        for (const entry of activeEffects.values()) {
+          if (typeof entry.cleanup === "function") {
+            try { entry.cleanup(); } catch {}
+          }
+        }
+        activeEffects.clear();
+      });
+    }
     const dispatchServerEvents = (events) => {
       if (!Array.isArray(events)) return;
       for (const ev of events) {
@@ -444,6 +483,7 @@
           if (trackViewport && !prev) sendViewport(true);
         }
         dispatchServerEvents(msg.events);
+        syncClientEffects(msg.effects);
         return;
       }
 
@@ -515,6 +555,7 @@
             handleRouteNavigation(msg.title);
           }
           dispatchServerEvents(msg.events);
+          syncClientEffects(msg.effects);
         };
 
         const reduceMotion =
