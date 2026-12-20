@@ -7,6 +7,8 @@ import (
 	"log"
 	"strings"
 	"unicode/utf8"
+
+	goxrt "github.com/newoxanamerym/GoVex/pkg/runtime"
 )
 
 // requestRender asks the session worker for a render. It never blocks and may be
@@ -111,6 +113,14 @@ func (s *wsSession) pushPatch() {
 	nextHead := renderHead(s.app.mergedHeadTags(s.rtCtx.CurrentHeadTags()), "")
 	navURL, navReplace := s.popPendingNavigate()
 	events := s.rtCtx.PopEmittedEvents()
+	effects := s.rtCtx.Effects()
+	effectsChanged := !equalClientEffects(s.lastEffects, effects)
+	var effectsPtr *[]goxrt.ClientEffect
+	if effectsChanged {
+		cp := make([]goxrt.ClientEffect, len(effects))
+		copy(cp, effects)
+		effectsPtr = &cp
+	}
 	curPath := s.rtCtx.CurrentPath()
 	isNav := s.lastPath != "" && (curPath != s.lastPath || navURL != "")
 	s.lastPath = curPath
@@ -121,6 +131,7 @@ func (s *wsSession) pushPatch() {
 		s.lastCSS = nextCSS
 		s.lastTitle = nextTitle
 		s.lastHead = nextHead
+		s.lastEffects = effects
 		s.clientSynced = false
 		s.recordGenHandlersLocked(s.gen, s.rtCtx.HandlersSnapshot(), false)
 		s.sendJSON(serverMessage{
@@ -128,11 +139,12 @@ func (s *wsSession) pushPatch() {
 			Gen:      s.gen,
 			Viewport: s.rtCtx.UsesViewport(),
 			Events:   events,
+			Effects:  effectsPtr,
 		})
 		return
 	}
 
-	if nextHTML == s.lastHTML && nextCSS == s.lastCSS && nextTitle == s.lastTitle && nextHead == s.lastHead && navURL == "" && len(events) == 0 {
+	if nextHTML == s.lastHTML && nextCSS == s.lastCSS && nextTitle == s.lastTitle && nextHead == s.lastHead && navURL == "" && len(events) == 0 && !effectsChanged {
 		s.flushAckLocked()
 		return
 	}
@@ -161,7 +173,9 @@ func (s *wsSession) pushPatch() {
 		Nav:      isNav,
 		Viewport: s.rtCtx.UsesViewport(),
 		Events:   events,
+		Effects:  effectsPtr,
 	}
+	s.lastEffects = effects
 	if msg.Ack > s.lastSentAck {
 		s.lastSentAck = msg.Ack
 	}
@@ -185,6 +199,18 @@ func (s *wsSession) pushPatch() {
 	}
 
 	s.sendJSON(msg)
+}
+
+func equalClientEffects(a, b []goxrt.ClientEffect) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // minSplit is the shortest changed text worth comparing again tag by tag, to leave out
