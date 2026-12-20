@@ -27,3 +27,20 @@ func TestContextEmitAndPop(t *testing.T) {
 		t.Fatalf("expected queue to be drained after PopEmittedEvents, got %+v", rem)
 	}
 }
+
+func TestContextClientEffectLifecycle(t *testing.T) {
+	ctx := NewContext()
+	ctx.BeginRender()
+	ctx.ClientEffect(`window.addEventListener("keydown", fn); return () => window.removeEventListener("keydown", fn);`)
+	ctx.ClientEffectKey("pwa", `window.addEventListener("beforeinstallprompt", p);`)
+
+	fx := ctx.Effects()
+	if len(fx) != 2 || fx[0].Key != "#fx:0" || fx[1].Key != "#fx:pwa" {
+		t.Fatalf("unexpected effects: %+v", fx)
+	}
+
+	ctx.BeginRender()
+	if rem := ctx.Effects(); len(rem) != 0 {
+		t.Fatalf("expected BeginRender to reset effects, got %+v", rem)
+	}
+}

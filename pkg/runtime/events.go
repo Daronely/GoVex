@@ -163,6 +163,46 @@ func (c *Context) PopEmittedEvents() []EmittedEvent {
 	return out
 }
 
+// ClientEffect registers a scoped browser JavaScript hook executed when the active component
+// mounts in the browser. If the JS snippet returns a function (`return () => { ... }`),
+// client.js invokes it automatically when the component unmounts or navigates away.
+func (c *Context) ClientEffect(jsCode string) {
+	if c == nil || strings.TrimSpace(jsCode) == "" {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	key := c.scope + "#fx:" + strconv.Itoa(c.effectSeq)
+	c.effectSeq++
+	c.effects = append(c.effects, ClientEffect{Key: key, Code: jsCode})
+}
+
+// ClientEffectKey is like ClientEffect but uses an explicit key (so changing key re-runs
+// cleanup and mount).
+func (c *Context) ClientEffectKey(key, jsCode string) {
+	if c == nil || key == "" || strings.TrimSpace(jsCode) == "" {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.effects = append(c.effects, ClientEffect{Key: c.scope + "#fx:" + key, Code: jsCode})
+}
+
+// Effects returns a copy of the client effects registered during the current render pass.
+func (c *Context) Effects() []ClientEffect {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.effects) == 0 {
+		return nil
+	}
+	out := make([]ClientEffect, len(c.effects))
+	copy(out, c.effects)
+	return out
+}
+
 func splitPathAndQuery(raw string) (string, string) {
 	if raw == "" {
 		return "/", ""
