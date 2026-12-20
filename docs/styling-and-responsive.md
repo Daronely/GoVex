@@ -120,8 +120,10 @@ layoutStyle := styles.Stack(styles.Px(16)) // column on mobile, row from md (768
   - `Fluid(min, preferred, max string) string` — `clamp(min, preferred, max)`.
   - `Px(n int)`, `Rem(n float64)`, `Pct(n float64)`.
   - `EdgeAll(v string)`, `EdgeXY(vertical, horizontal string)`, `Border(widthPx int, color string)`.
-- **Composition**:
+- **Composition & conditional classes**:
   - `base.Merge(override Style) Style` — copy-with composition that recursively merges sub-styles (`Sm`, `Md`, `Lg`, `Xl`, `Hover`, `Focus`, `Active`, `Dark`, `Container`, and `Extra`).
+  - `Cx(classes ...string) string` — joins non-empty CSS class names cleanly (skipping blanks).
+  - `If(cond bool, cls string) string` — returns `cls` when `cond` is true, `""` otherwise (e.g. `class={styles.Cx("seg-btn", styles.If(active, "active"))}`).
 - **Palette**: `styles.Colors` (`White`, `Black`, `Gray50`–`Gray900`, `Blue500`, `Blue600`, `Green600`, `Red600`).
 - **Animations & accessibility**:
   - `DefineKeyframes(name string, steps map[string]Style) Keyframes`: defines a named `@keyframes` rule whose step selectors (`"from"`, `"to"`, `"0%"`, `"50%"`, `"100%"`) are sorted deterministically.

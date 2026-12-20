@@ -297,7 +297,9 @@ load := func() {
 }
 go load()
 ```
-`ctx` is the `*runtime.Context` available in components. Stop long loops when `ctx.ReqCtx.Done()` closes.
+`ctx` is the `*runtime.Context` available in components (`ctx.OnMount(func() { ... })` runs once on first mount). Stop long loops when `ctx.ReqCtx.Done()` closes.
+- Conditional CSS classes: `styles.Cx("btn", styles.If(active, "active"))`.
+- Multi-value `derived val, ok = fn()`, JSX fragments `<>...</>`, and nested `@go(...)` are supported.
 
 ## Viewport & device detection
 
@@ -323,7 +325,7 @@ go load()
 
 ## Common diagnostics
 
-E000 syntax error · E001 unknown alias/module · E002/E003 alias or CSS/relative path inside Go `import` · E030 `mod` name does not match the alias · E031 component not exported or not found · E033 missing required prop · E034 children inside a component without a `children runtime.Children` param · E039 JSX inside `{expr}` · E040 `internal/` import without root `main.go` · W033 use `derived` · W034 img alt · W035 button type · W036 link/handler mismatch · W037 input label · W038 clickable div.
+E000 syntax error · E001 unknown alias/module · E002/E003 alias or CSS/relative path inside Go `import` · E030 `mod` name does not match the alias · E031 component not exported or not found · E033 missing required prop · E034 children inside a component without a `children runtime.Children` param · E038 bare text/`{expr}` inside `@go(...)` · E039 JSX inside `{expr}` · E040 `internal/` import without root `main.go` · W033 use `derived` · W034 img alt · W035 button type · W036 link/handler mismatch · W037 input label · W038 clickable div.
 
 ## Minimal complete app (single page)
 

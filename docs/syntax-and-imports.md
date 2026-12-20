@@ -110,7 +110,16 @@ from "css" use { "reset.css", "theme.css" }
   derived selectedProject = projects[selected]
   derived summary string = selectedProject.Name + " (" + selectedProject.Status + ")"
   ```
-  Ordinary Go variables declared in a component body (`:=`) run **once at mount**, whereas `derived` declarations are initialized at mount and **automatically recomputed at the start of every render** (while remaining accessible to both event handlers and JSX). Multiple `derived` declarations can chain onto earlier `state` or `derived` values in top-to-bottom order.
+  Ordinary Go variables declared in a component body (`:=`) run **once at mount**, whereas `derived` declarations are initialized at mount and **automatically recomputed at the start of every render** (while remaining accessible to both event handlers and JSX). Multiple `derived` declarations can chain onto earlier `state` or `derived` values in top-to-bottom order. Multi-value Go returns are also supported: `derived val, ok = lookup()`.
+- **Component lifecycle (`ctx.OnMount`)**:
+  ```go
+  ctx.OnMount(func() {
+      go loadInitialData()
+  })
+  ```
+  Runs once when the component first mounts (ideal for initial background fetches without a manual `initialized` state flag).
+- **JSX fragments (`<>...</>`) & nested `@go(...)`**:
+  Return multiple sibling nodes or control-flow blocks without extra wrapper elements using `<>...</>`, and nest `@go(...)` blocks cleanly inside other `@go(...)` blocks.
 - **Decentralized global/session flows (`flow`, `derived flow`)**:
   ```go
   flow cart = store.Cart
@@ -233,6 +242,9 @@ export component Card(title string, children runtime.Children = nil) {
 
 When a parent re-renders with updated nested content, GoVex refreshes `children` while preserving the child component's internal `state`.
 | `W033` | Warning | Top-level Go variable in a component body reads reactive state at mount only (suggests `derived`). |
+| `E038` | Error | Bare text or `{expr}` placed directly inside `@go(...)` without an HTML element wrapper (not rendered). |
+| `E039` | Error | JSX element placed inside `{expr}` (move JSX outside `{...}` or into `@go(...)`). |
+| `E040` | Error | Importing `<mod>/internal/...` from `.gox` without a root `main.go` (use `server/` or add a root `main.go`). |
 | `W034` | Warning | `<img>` element is missing an `alt` attribute (`alt=""` is allowed for decorative images). |
 | `W035` | Warning | `<button>` element is missing or has an invalid `type` attribute (`button`, `submit`, or `reset`). |
 | `W036` | Warning | `<a>` or `<router.Link>` has an interactive `onClick` handler without a valid `href`/`to` destination, or vice versa. |
