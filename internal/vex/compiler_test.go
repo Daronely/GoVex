@@ -1738,6 +1738,20 @@ export component App() {
 	if err == nil || !strings.Contains(err.Error(), "E044") {
 		t.Fatalf("expected E044 diagnostic for @js(...) on custom component prop, got: %v", err)
 	}
+
+	nilSafeSrc := `mod demo
+
+export component Button(onClick func() = nil) {
+	return <button type="button" onClick={onClick}>Go</button>
+}
+`
+	nilCode, err := CompileSource(nilSafeSrc, DefaultOptions())
+	if err != nil {
+		t.Fatalf("compile optional func() = nil prop: %v", err)
+	}
+	if !strings.Contains(string(nilCode), `if onClick != nil {`) || !strings.Contains(string(nilCode), `onClick()`) {
+		t.Fatalf("expected nil guard on optional func() prop handler:\n%s", nilCode)
+	}
 }
 
 func TestCompileComponentDefaultProps(t *testing.T) {

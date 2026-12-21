@@ -544,6 +544,10 @@ func (c *compiler) emitAttr(w *bytes.Buffer, attr parser.Attr) error {
 				fmt.Fprintf(w, "\t\tctx.RegisterHandler(__evtID_%d, func(__args []any) { %s := \"\"; if len(__args) > 0 { if __v, ok := __args[0].(string); ok { %s = __v } }; %s })\n",
 					c.evtCounter, paramName, paramName, handlerCall)
 			} else {
+				rawIdent := strings.TrimSpace(attr.Value)
+				if c.funcParams[rawIdent] {
+					handlerCall = fmt.Sprintf("if %s != nil { %s() }", rawIdent, rawIdent)
+				}
 				fmt.Fprintf(w, "\t\tctx.RegisterHandler(__evtID_%d, func(_ []any) { %s })\n", c.evtCounter, handlerCall)
 			}
 			fmt.Fprintf(w, "\t\tif err := goxrt.WriteAttr(w, %q, __evtID_%d); err != nil { return err }\n", "data-gox-on-"+eventName, c.evtCounter)

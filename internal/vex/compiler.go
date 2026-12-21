@@ -178,6 +178,7 @@ type compiler struct {
 	routerImportAlias string
 	evtCounter        int
 	childCounter      int
+	funcParams        map[string]bool
 	intentFuncs       map[string]string
 	intentComponent   string
 	actionFactories   map[string]map[string]intentAction
