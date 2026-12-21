@@ -282,6 +282,27 @@ func TestPkgValidationCodes(t *testing.T) {
 	if diags := mfAbs.ValidatePaths(); !strings.Contains(diags.Error(), "E021") {
 		t.Fatalf("expected E021 for absolute entry path, got %v", diags)
 	}
+
+	root := t.TempDir()
+	extDir := filepath.Join(root, "my-ext")
+	appDir := filepath.Join(root, "examples", "demo")
+	if err := os.MkdirAll(extDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(appDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mfRel, err := Parse(`map { myext -> "../../my-ext/" }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mfRel.RootDir = appDir
+	if diags := mfRel.ValidatePaths(); !strings.Contains(diags.Error(), "E021") {
+		t.Fatalf("expected E021 without AllowLocalExt, got %v", diags)
+	}
+	if diags := mfRel.ValidatePathsWithOptions(LoadOptions{AllowLocalExt: true}); diags.HasErrors() {
+		t.Fatalf("expected AllowLocalExt to permit relative .. target, got %v", diags)
+	}
 }
 
 func TestLockFileRoundTrip(t *testing.T) {

@@ -83,8 +83,18 @@ func (m *ModFile) EntryPath() string {
 	return filepath.Clean(m.Pkg.Entry)
 }
 
+// LoadOptions configures how _mod.gox paths are validated.
+type LoadOptions struct {
+	AllowLocalExt bool
+}
+
 // Load reads, parses, and validates _mod.gox (or _mods.gox) from the given directory.
 func Load(dir string) (*ModFile, error) {
+	return LoadWithOptions(dir, LoadOptions{})
+}
+
+// LoadWithOptions reads, parses, and validates _mod.gox (or _mods.gox) with custom options.
+func LoadWithOptions(dir string, opts LoadOptions) (*ModFile, error) {
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, fmt.Errorf("modfile: resolve dir: %w", err)
@@ -108,7 +118,7 @@ func Load(dir string) (*ModFile, error) {
 		return nil, err
 	}
 	mf.RootDir = absDir
-	if diags := mf.ValidatePaths(); diags.HasErrors() {
+	if diags := mf.ValidatePathsWithOptions(opts); diags.HasErrors() {
 		return nil, diags
 	} else {
 		mf.Warnings = append(mf.Warnings, diags.Warnings()...)

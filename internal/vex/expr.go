@@ -40,6 +40,29 @@ func translateEventHandler(expr string) (string, string) {
 	return "", expr
 }
 
+// translateArrowProp rewrites a JSX arrow shorthand (e.g. `() => clicks += 1` or
+// `(v string) => save(v)`) into a Go function literal (`func() { clicks += 1 }`)
+// for custom component props.
+func translateArrowProp(expr string) (string, bool) {
+	expr = strings.TrimSpace(expr)
+	idx := findHandlerArrow(expr)
+	if idx == -1 {
+		return "", false
+	}
+	lhs := strings.TrimSpace(expr[:idx])
+	if strings.HasPrefix(lhs, "(") && strings.HasSuffix(lhs, ")") {
+		lhs = strings.TrimSpace(lhs[1 : len(lhs)-1])
+	}
+	body := strings.TrimSpace(expr[idx+2:])
+	if strings.HasPrefix(body, "{") && strings.HasSuffix(body, "}") {
+		body = strings.TrimSpace(body[1 : len(body)-1])
+	}
+	if body == "" {
+		return fmt.Sprintf("func(%s) {}", lhs), true
+	}
+	return fmt.Sprintf("func(%s) { %s }", lhs, body), true
+}
+
 // findHandlerArrow skips literals and nested expressions in a handler call.
 func findHandlerArrow(expr string) int {
 	depth := 0

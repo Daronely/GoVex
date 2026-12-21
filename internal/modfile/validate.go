@@ -88,6 +88,11 @@ func validateAliasKey(
 
 // ValidatePaths enforces Rule 3 (E020, E021, W022) against mf.RootDir.
 func (m *ModFile) ValidatePaths() diag.List {
+	return m.ValidatePathsWithOptions(LoadOptions{})
+}
+
+// ValidatePathsWithOptions enforces Rule 3 (E020, E021, W022) against mf.RootDir.
+func (m *ModFile) ValidatePathsWithOptions(opts LoadOptions) diag.List {
 	var out diag.List
 	if m.RootDir == "" {
 		return out
@@ -156,9 +161,10 @@ func (m *ModFile) ValidatePaths() diag.List {
 
 		joined := filepath.Clean(filepath.Join(absRoot, e.Target))
 		rel, relErr := filepath.Rel(absRoot, joined)
-		// E021: Escapes project root (allow sibling packages sharing the same `.gox/pkg/` store).
+		// E021: Escapes project root (allow sibling packages sharing the same `.gox/pkg/` store,
+		// or any relative local extension when --allow-local-ext is enabled).
 		if relErr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			if !sameGoxPkgStore(absRoot, joined) {
+			if !opts.AllowLocalExt && !sameGoxPkgStore(absRoot, joined) {
 				out = append(out, diag.Diagnostic{
 					File:     m.FileName,
 					Line:     e.Line,

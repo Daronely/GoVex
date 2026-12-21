@@ -114,11 +114,11 @@ map {
 }
 ```
 
-Then run:
+Then run with `--allow-local-ext` (so relative `..` paths outside the test app root are permitted without triggering `E021`):
 
 ```bash
-govex check
-govex dev
+govex check --allow-local-ext
+govex dev --allow-local-ext
 ```
 
 Verify that:

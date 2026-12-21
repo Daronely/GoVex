@@ -320,9 +320,33 @@ func (c *compiler) emitChildComponent(w *bytes.Buffer, el *parser.ElementNode) e
 			case parser.AttrString:
 				expr = fmt.Sprintf("%q", attr.Value)
 			case parser.AttrExpr:
-				expr = translateExpr(attr.Value)
+				raw := strings.TrimSpace(attr.Value)
+				if strings.HasPrefix(raw, "@js(") {
+					return diag.Diagnostic{
+						File:     c.diagFile(),
+						Line:     el.Line,
+						Code:     "E044",
+						Severity: diag.Error,
+						Message:  fmt.Sprintf("client-only @js(...) directive cannot be passed to component prop %q on <%s>", attr.Name, el.Tag),
+						Hints:    []string{"use @js(...) on a native HTML element (e.g. <button onClick={@js(...)}>), or pass a Go function"},
+					}
+				}
+				if fnExpr, ok := translateArrowProp(raw); ok {
+					expr = fnExpr
+				} else {
+					expr = translateExpr(attr.Value)
+				}
 			case parser.AttrBool:
 				expr = "true"
+			case parser.AttrJS:
+				return diag.Diagnostic{
+					File:     c.diagFile(),
+					Line:     el.Line,
+					Code:     "E044",
+					Severity: diag.Error,
+					Message:  fmt.Sprintf("client-only @js(...) directive cannot be passed to component prop %q on <%s>", attr.Name, el.Tag),
+					Hints:    []string{"use @js(...) on a native HTML element (e.g. <button onClick={@js(...)}>), or pass a Go function"},
+				}
 			}
 			propArgs = append(propArgs, expr)
 			propNames = append(propNames, attr.Name)

@@ -53,6 +53,7 @@ type Builder struct {
 	ForceEmbeddedSDK bool   // Forces extracting the embedded runtime SDK into `.gox/_sdk/`
 	DefaultPort      int    // Default fallback port in generated main.go when PORT is unset (defaults to 3000)
 	ClientJS         bool   // Runs components in the browser where possible
+	AllowLocalExt    bool   // Allows relative .. alias targets in _mod.gox for local extension testing
 	sources          map[string]*goxSource
 }
 
@@ -378,7 +379,7 @@ func (b *Builder) walkGox(visit func(string, vex.Options) error) error {
 	var mf *modfile.ModFile
 	if hasModFile(b.ProjectDir) {
 		var err error
-		mf, err = modfile.Load(b.ProjectDir)
+		mf, err = modfile.LoadWithOptions(b.ProjectDir, modfile.LoadOptions{AllowLocalExt: b.AllowLocalExt})
 		if err != nil {
 			return err
 		}
@@ -966,7 +967,7 @@ func isIdentToken(s string) bool {
 //  4. `src/App.gox`
 //  5. `App.gox`
 func (b *Builder) findRootGox() (string, error) {
-	if mf, err := modfile.Load(b.ProjectDir); err == nil {
+	if mf, err := modfile.LoadWithOptions(b.ProjectDir, modfile.LoadOptions{AllowLocalExt: b.AllowLocalExt}); err == nil {
 		for _, key := range []string{"root", "app", "route"} {
 			rootPath, err := mf.Resolve(key)
 			if err != nil {
@@ -1053,7 +1054,7 @@ func (b *Builder) EnsureGoMod() error {
 	}
 	var extPkgs []extPkgGoMod
 	if hasModFile(b.ProjectDir) {
-		if mf, mfErr := modfile.Load(b.ProjectDir); mfErr == nil {
+		if mf, mfErr := modfile.LoadWithOptions(b.ProjectDir, modfile.LoadOptions{AllowLocalExt: b.AllowLocalExt}); mfErr == nil {
 			for _, pkgMF := range collectExternalPackages(mf) {
 				entry := extPkgGoMod{rootDir: pkgMF.RootDir}
 				pkgModPath := filepath.Join(pkgMF.RootDir, "go.mod")

@@ -25,10 +25,11 @@ import (
 
 // DevOptions configures `govex dev`.
 type DevOptions struct {
-	ProjectDir   string
-	Port         int
-	InternalPort int
-	ClientJS     bool
+	ProjectDir    string
+	Port          int
+	InternalPort  int
+	ClientJS      bool
+	AllowLocalExt bool
 }
 
 func newDevBuilder(opts DevOptions) (*Builder, error) {
@@ -37,6 +38,7 @@ func newDevBuilder(opts DevOptions) (*Builder, error) {
 		return nil, err
 	}
 	builder.ClientJS = opts.ClientJS
+	builder.AllowLocalExt = opts.AllowLocalExt
 	return builder, nil
 }
 

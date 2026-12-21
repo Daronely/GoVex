@@ -1704,6 +1704,42 @@ export component App() {
 	}
 }
 
+func TestCustomComponentArrowAndAtJSProps(t *testing.T) {
+	arrowSrc := `mod demo
+
+export component Button(onClick func()) {
+	return <button type="button" onClick={onClick}>Go</button>
+}
+
+export component App() {
+	state clicks = 0
+	return <Button onClick={() => clicks += 1} />
+}
+`
+	code, err := CompileSource(arrowSrc, DefaultOptions())
+	if err != nil {
+		t.Fatalf("compile custom component arrow prop: %v", err)
+	}
+	if !strings.Contains(string(code), `func() { clicks += 1 }`) {
+		t.Fatalf("expected arrow prop rewritten to Go func literal:\n%s", code)
+	}
+
+	jsSrc := `mod demo
+
+export component Button(onClick func()) {
+	return <button type="button" onClick={onClick}>Go</button>
+}
+
+export component App() {
+	return <Button onClick={@js(document.body.classList.toggle("dark"))} />
+}
+`
+	_, err = CompileSource(jsSrc, DefaultOptions())
+	if err == nil || !strings.Contains(err.Error(), "E044") {
+		t.Fatalf("expected E044 diagnostic for @js(...) on custom component prop, got: %v", err)
+	}
+}
+
 func TestCompileComponentDefaultProps(t *testing.T) {
 	src := `mod icons
 

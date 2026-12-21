@@ -67,12 +67,12 @@ func run(args []string) int {
 		}
 
 	case "dev":
-		dir, port, clientJS, err := parseDevArgs(args[1:])
+		dir, port, clientJS, allowLocalExt, err := parseDevArgs(args[1:])
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "govex dev error: %v\n", err)
 			return 1
 		}
-		if err := cli.RunDev(cli.DevOptions{ProjectDir: dir, Port: port, ClientJS: clientJS}); err != nil {
+		if err := cli.RunDev(cli.DevOptions{ProjectDir: dir, Port: port, ClientJS: clientJS, AllowLocalExt: allowLocalExt}); err != nil {
 			fmt.Fprintf(os.Stderr, "govex dev error: %v\n", err)
 			return 1
 		}
@@ -88,12 +88,12 @@ func run(args []string) int {
 			return 1
 		}
 	case "build":
-		dir, outBin, port, clientJS, err := parseBuildArgs(args[1:])
+		dir, outBin, port, clientJS, allowLocalExt, err := parseBuildArgs(args[1:])
 		if err != nil {
 			cli.PrintBuildError("Build Error", err)
 			return 1
 		}
-		if err := runBuild(dir, outBin, port, clientJS); err != nil {
+		if err := runBuild(dir, outBin, port, clientJS, allowLocalExt); err != nil {
 			cli.PrintBuildError("Build Error", err)
 			return 1
 		}
@@ -188,10 +188,10 @@ func printUsage() {
 
 Usage:
   govex init [dir] [--template app|minimal|flow|fullstack] [--force] Scaffold a new GoVex starter project
-  govex dev [dir] [--port 3000] [--client-js]      Start dev server with live reload & zero-downtime proxy
-  govex check [dir]                                Check project sources without building a binary
+  govex dev [dir] [--port 3000] [--client-js] [--allow-local-ext] Start dev server with live reload & zero-downtime proxy
+  govex check [dir] [--allow-local-ext]            Check project sources without building a binary
   govex doctor [dir]                               Diagnose local environment and project setup
-  govex build [dir] [-o <binary>] [--port 3000] [--client-js] Compile .gox files with Vex and build a single native binary
+  govex build [dir] [-o <binary>] [--port 3000] [--client-js] [--allow-local-ext] Compile .gox files with Vex and build a single native binary
   govex export [dir] [--out dist] [--base /subpath] [--client-js] [--force] Export the app's pages as a static site (GitHub Pages, Netlify, ...)
   govex add <url[@version]> [--as <alias>] [dir]   Install a GoVex package into .gox/pkg/ and record it in _mod.gox / _mod.lock
   govex remove <alias> [dir]                      Remove a package and its unused dependencies
@@ -305,7 +305,7 @@ func runInit(args []string) error {
 	return nil
 }
 
-func parseDevArgs(args []string) (dir string, port int, clientJS bool, err error) {
+func parseDevArgs(args []string) (dir string, port int, clientJS, allowLocalExt bool, err error) {
 	dir = "."
 	port = 3000
 	for i := 0; i < len(args); i++ {
@@ -313,13 +313,15 @@ func parseDevArgs(args []string) (dir string, port int, clientJS bool, err error
 		switch {
 		case arg == "--client-js":
 			clientJS = true
+		case arg == "--allow-local-ext":
+			allowLocalExt = true
 		case arg == "--port" || arg == "-p":
 			if i+1 >= len(args) {
-				return "", 0, false, fmt.Errorf("missing value for %s", arg)
+				return "", 0, false, false, fmt.Errorf("missing value for %s", arg)
 			}
 			p, convErr := strconv.Atoi(args[i+1])
 			if convErr != nil || p <= 0 || p > 65535 {
-				return "", 0, false, fmt.Errorf("invalid port %q", args[i+1])
+				return "", 0, false, false, fmt.Errorf("invalid port %q", args[i+1])
 			}
 			port = p
 			i++
@@ -327,32 +329,42 @@ func parseDevArgs(args []string) (dir string, port int, clientJS bool, err error
 			val := strings.SplitN(arg, "=", 2)[1]
 			p, convErr := strconv.Atoi(val)
 			if convErr != nil || p <= 0 || p > 65535 {
-				return "", 0, false, fmt.Errorf("invalid port %q", val)
+				return "", 0, false, false, fmt.Errorf("invalid port %q", val)
 			}
 			port = p
 		case strings.HasPrefix(arg, "-"):
-			return "", 0, false, fmt.Errorf("unknown flag %q", arg)
+			return "", 0, false, false, fmt.Errorf("unknown flag %q", arg)
 		default:
 			if dir == "." {
 				dir = arg
 			}
 		}
 	}
-	return dir, port, clientJS, nil
+	return dir, port, clientJS, allowLocalExt, nil
 }
 
 func runCheck(args []string) error {
 	dir := "."
-	if len(args) > 1 || (len(args) == 1 && strings.HasPrefix(args[0], "-")) {
-		return fmt.Errorf("usage: govex check [dir]")
-	}
-	if len(args) == 1 {
-		dir = args[0]
+	hasDir := false
+	allowLocalExt := false
+	for _, arg := range args {
+		switch {
+		case arg == "--allow-local-ext":
+			allowLocalExt = true
+		case strings.HasPrefix(arg, "-"):
+			return fmt.Errorf("usage: govex check [dir] [--allow-local-ext]")
+		case hasDir:
+			return fmt.Errorf("usage: govex check [dir] [--allow-local-ext]")
+		default:
+			dir = arg
+			hasDir = true
+		}
 	}
 	b, err := cli.NewBuilder(dir)
 	if err != nil {
 		return err
 	}
+	b.AllowLocalExt = allowLocalExt
 	checked, err := b.Check()
 	if err == nil {
 		fmt.Printf("Checked %d .gox file(s)\n", checked)
@@ -428,7 +440,7 @@ func parseExportArgs(args []string) (cli.ExportOptions, error) {
 	return opts, nil
 }
 
-func parseBuildArgs(args []string) (dir, outBin string, port int, clientJS bool, err error) {
+func parseBuildArgs(args []string) (dir, outBin string, port int, clientJS, allowLocalExt bool, err error) {
 	dir = "."
 	port = 3000
 	for i := 0; i < len(args); i++ {
@@ -436,53 +448,56 @@ func parseBuildArgs(args []string) (dir, outBin string, port int, clientJS bool,
 		switch {
 		case arg == "-o" || arg == "--out":
 			if i+1 >= len(args) {
-				return "", "", 0, false, fmt.Errorf("%s requires an output binary path", arg)
+				return "", "", 0, false, false, fmt.Errorf("%s requires an output binary path", arg)
 			}
 			i++
 			outBin = args[i]
 		case arg == "-p" || arg == "--port":
 			if i+1 >= len(args) {
-				return "", "", 0, false, fmt.Errorf("%s requires a port number (1-65535)", arg)
+				return "", "", 0, false, false, fmt.Errorf("%s requires a port number (1-65535)", arg)
 			}
 			i++
 			p, convErr := strconv.Atoi(args[i])
 			if convErr != nil || p < 1 || p > 65535 {
-				return "", "", 0, false, fmt.Errorf("invalid port %q: must be between 1 and 65535", args[i])
+				return "", "", 0, false, false, fmt.Errorf("invalid port %q: must be between 1 and 65535", args[i])
 			}
 			port = p
 		case strings.HasPrefix(arg, "--port="):
 			raw := strings.TrimPrefix(arg, "--port=")
 			p, convErr := strconv.Atoi(raw)
 			if convErr != nil || p < 1 || p > 65535 {
-				return "", "", 0, false, fmt.Errorf("invalid port %q: must be between 1 and 65535", raw)
+				return "", "", 0, false, false, fmt.Errorf("invalid port %q: must be between 1 and 65535", raw)
 			}
 			port = p
 		case strings.HasPrefix(arg, "-p="):
 			raw := strings.TrimPrefix(arg, "-p=")
 			p, convErr := strconv.Atoi(raw)
 			if convErr != nil || p < 1 || p > 65535 {
-				return "", "", 0, false, fmt.Errorf("invalid port %q: must be between 1 and 65535", raw)
+				return "", "", 0, false, false, fmt.Errorf("invalid port %q: must be between 1 and 65535", raw)
 			}
 			port = p
 		case arg == "--client-js":
 			clientJS = true
+		case arg == "--allow-local-ext":
+			allowLocalExt = true
 		case strings.HasPrefix(arg, "-"):
-			return "", "", 0, false, fmt.Errorf("unknown build flag %q", arg)
+			return "", "", 0, false, false, fmt.Errorf("unknown build flag %q", arg)
 		default:
 			if dir == "." {
 				dir = arg
 			}
 		}
 	}
-	return dir, outBin, port, clientJS, nil
+	return dir, outBin, port, clientJS, allowLocalExt, nil
 }
 
-func runBuild(dir, outBin string, port int, clientJS bool) error {
+func runBuild(dir, outBin string, port int, clientJS, allowLocalExt bool) error {
 	b, err := cli.NewBuilder(dir)
 	if err != nil {
 		return err
 	}
 	b.ClientJS = clientJS
+	b.AllowLocalExt = allowLocalExt
 	if port > 0 {
 		b.DefaultPort = port
 	}

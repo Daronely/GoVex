@@ -163,20 +163,20 @@ func TestRunCheckProject(t *testing.T) {
 }
 
 func TestParseBuildArgsPort(t *testing.T) {
-	dir, out, port, clientJS, err := parseBuildArgs([]string{"website", "-o", "bin/app", "--port", "8080", "--client-js"})
+	dir, out, port, clientJS, allowLocalExt, err := parseBuildArgs([]string{"website", "-o", "bin/app", "--port", "8080", "--client-js"})
 	if err != nil {
 		t.Fatalf("parseBuildArgs failed: %v", err)
 	}
-	if dir != "website" || out != "bin/app" || port != 8080 || !clientJS {
-		t.Fatalf("unexpected parsed args: dir=%q out=%q port=%d clientJS=%v", dir, out, port, clientJS)
+	if dir != "website" || out != "bin/app" || port != 8080 || !clientJS || allowLocalExt {
+		t.Fatalf("unexpected parsed args: dir=%q out=%q port=%d clientJS=%v allowLocalExt=%v", dir, out, port, clientJS, allowLocalExt)
 	}
 
-	_, _, port2, _, err := parseBuildArgs([]string{"-p=4040"})
+	_, _, port2, _, _, err := parseBuildArgs([]string{"-p=4040"})
 	if err != nil || port2 != 4040 {
 		t.Fatalf("expected -p=4040 to parse port 4040, got port=%d err=%v", port2, err)
 	}
 
-	_, _, portDefault, clientJSDefault, err := parseBuildArgs(nil)
+	_, _, portDefault, clientJSDefault, _, err := parseBuildArgs(nil)
 	if err != nil || portDefault != 3000 || clientJSDefault {
 		t.Fatalf("expected default port 3000, got port=%d err=%v", portDefault, err)
 	}
@@ -188,27 +188,27 @@ func TestParseBuildArgsPort(t *testing.T) {
 		{"--port=abc"},
 		{"--unknown"},
 	} {
-		if _, _, _, _, err := parseBuildArgs(bad); err == nil {
+		if _, _, _, _, _, err := parseBuildArgs(bad); err == nil {
 			t.Errorf("expected error for args %v, got nil", bad)
 		}
 	}
 }
 
 func TestParseDevArgs(t *testing.T) {
-	dir, port, clientJS, err := parseDevArgs([]string{"website", "--port", "8080", "--client-js"})
+	dir, port, clientJS, allowLocalExt, err := parseDevArgs([]string{"website", "--port", "8080", "--client-js"})
 	if err != nil {
 		t.Fatalf("parseDevArgs failed: %v", err)
 	}
-	if dir != "website" || port != 8080 || !clientJS {
-		t.Fatalf("unexpected parsed args: dir=%q port=%d clientJS=%v", dir, port, clientJS)
+	if dir != "website" || port != 8080 || !clientJS || allowLocalExt {
+		t.Fatalf("unexpected parsed args: dir=%q port=%d clientJS=%v allowLocalExt=%v", dir, port, clientJS, allowLocalExt)
 	}
 
-	_, port2, _, err := parseDevArgs([]string{"-p=4040"})
+	_, port2, _, _, err := parseDevArgs([]string{"-p=4040"})
 	if err != nil || port2 != 4040 {
 		t.Fatalf("expected -p=4040 to parse port 4040, got port=%d err=%v", port2, err)
 	}
 
-	_, portDefault, clientJSDefault, err := parseDevArgs(nil)
+	_, portDefault, clientJSDefault, _, err := parseDevArgs(nil)
 	if err != nil || portDefault != 3000 || clientJSDefault {
 		t.Fatalf("expected defaults port=3000 clientJS=false, got port=%d clientJS=%v err=%v", portDefault, clientJSDefault, err)
 	}
@@ -219,7 +219,7 @@ func TestParseDevArgs(t *testing.T) {
 		{"--port=abc"},
 		{"--unknown"},
 	} {
-		if _, _, _, err := parseDevArgs(bad); err == nil {
+		if _, _, _, _, err := parseDevArgs(bad); err == nil {
 			t.Errorf("expected error for args %v, got nil", bad)
 		}
 	}
