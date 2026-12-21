@@ -438,6 +438,32 @@
       lastSentVP = key;
       send({ type: "viewport", viewport: vp });
     };
+    let darkSynced = false;
+    const applyDark = (d) => {
+      darkSynced = true;
+      const enabled = !!d.enabled;
+      if (document.body) document.body.classList.toggle("dark", enabled);
+      try {
+        if (d.persist) localStorage.setItem("gox-dark", enabled ? "1" : "0");
+        else localStorage.removeItem("gox-dark");
+      } catch {}
+    };
+    const syncInitialDark = () => {
+      if (darkSynced) return;
+      darkSynced = true;
+      let enabled = false;
+      try {
+        const saved = localStorage.getItem("gox-dark");
+        if (saved === "1" || saved === "0") {
+          enabled = saved === "1";
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          enabled = true;
+        }
+      } catch {}
+      if (document.body) document.body.classList.toggle("dark", enabled);
+      send({ type: "dark", dark: enabled });
+    };
+
     if (!window.__goxVPListener) {
       window.__goxVPListener = true;
       window.addEventListener("resize", () => {
@@ -482,6 +508,11 @@
           trackViewport = msg.viewport;
           if (trackViewport && !prev) sendViewport(true);
         }
+        if (msg.dark && typeof msg.dark.enabled === "boolean") {
+          applyDark(msg.dark);
+        } else if (msg.trackDark) {
+          syncInitialDark();
+        }
         dispatchServerEvents(msg.events);
         syncClientEffects(msg.effects);
         return;
@@ -492,6 +523,11 @@
           const prev = trackViewport;
           trackViewport = msg.viewport;
           if (trackViewport && !prev) sendViewport(true);
+        }
+        if (msg.dark && typeof msg.dark.enabled === "boolean") {
+          applyDark(msg.dark);
+        } else if (msg.trackDark && !darkSynced) {
+          syncInitialDark();
         }
         // A patch describes the page as new text and [from, to) ranges of the page before.
         // keep is short for one change: the lengths to reuse before and after msg.html.
