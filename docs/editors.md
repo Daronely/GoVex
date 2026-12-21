@@ -86,3 +86,17 @@ for `.gox` buffers, without replacing the language server for `.go` files:
 After loading the configuration, open a `.gox` file and run `M-x eglot`.
 For automatic startup in GoX buffers, add
 `(add-hook 'gox-mode-hook #'eglot-ensure)`.
+
+## Suppressing Diagnostics (`@govex-ignore`)
+
+To ignore editor diagnostics on a specific line (similar to `// @ts-ignore`), place a `// @govex-ignore` (or `// @gox-ignore`) comment on the line above, or inline at the end of the line. Inside JSX markup, `{/* @govex-ignore */}` and `<!-- @govex-ignore -->` are also supported.
+
+```go
+// @govex-ignore
+msg := fmt.Sprintf("hi %s", name)
+
+// @govex-ignore W033
+copy := count + 1
+```
+
+You can optionally list one or more diagnostic codes (such as `W033` or `E034`) after `@govex-ignore` to suppress only those codes on the target line.
