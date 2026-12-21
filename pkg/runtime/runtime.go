@@ -102,6 +102,10 @@ type Context struct {
 	effectSeq    int
 	viewport     Viewport
 	usesViewport bool
+	dark         bool
+	darkSet      bool
+	darkPersist  bool
+	usesDark     bool
 	batchDepth   int
 	batchDirty   bool
 }

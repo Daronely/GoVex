@@ -25,6 +25,7 @@ var index = []Guide{
 	{Slug: "getting-started", Icon: "start", Title: "Getting started", Summary: "Install the CLI, create a project and run it."},
 	{Slug: "syntax-and-imports", Icon: "syntax", Title: "Syntax and imports", Summary: "How a .gox file is put together, and every compiler diagnostic."},
 	{Slug: "flow-state", Icon: "flow", Title: "Shared and session state", Summary: "Flows for state that outlives a component, with undo and derived values."},
+	{Slug: "context", Icon: "syntax", Title: "Component context (ctx)", Summary: "Async updates, dark mode, viewport detection, and browser effects."},
 	{Slug: "routing", Icon: "routing", Title: "Routing", Summary: "Routes, layouts, guards, parameters and static files."},
 	{Slug: "styling-and-responsive", Icon: "styling", Title: "Styling", Summary: "Typed Go styles with breakpoints, states and dark mode."},
 	{Slug: "testing-components", Icon: "testing", Title: "Testing", Summary: "Mount components and routers in memory and assert on the HTML."},

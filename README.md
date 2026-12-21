@@ -273,6 +273,7 @@ go run ./cmd/govex dev website
 | [Getting Started](docs/getting-started.md) | Installing, the commands and project layout |
 | [Syntax and Imports](docs/syntax-and-imports.md) | Everything you can write in a `.gox` file, and what each error means |
 | [State](docs/flow-state.md) | Stores, shared state, actions and undo |
+| [Context (`ctx`)](docs/context.md) | Async updates, dark mode, viewport and browser effects |
 | [Routing](docs/routing.md) | Pages, layouts, params, guards and static files |
 | [Styling](docs/styling-and-responsive.md) | Typed styles, breakpoints and dark mode |
 | [Testing](docs/testing-components.md) | Testing components without a browser |
