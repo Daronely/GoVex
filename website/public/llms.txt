@@ -3,7 +3,7 @@
 > GoVex is an experimental Go-first full-stack web UI framework. You write `.gox` files (Go + HTML-like JSX). The `vex` compiler turns them into plain Go, and `govex build` produces ONE binary. The Go server uses only the standard library (the repo's go.mod has no requires). There is no Node, no bundler and no hand-written JavaScript.
 
 Repo: https://github.com/newoxanamerym/GoVex  (module path: github.com/newoxanamerym/GoVex)
-Docs: docs/ in the repo (getting-started, syntax-and-imports, flow-state, routing, styling-and-responsive, testing-components, editors, deployment, benchmarks, architecture).
+Docs: docs/ in the repo (getting-started, syntax-and-imports, flow-state, routing, styling-and-responsive, testing-components, creating-extensions, editors, deployment, benchmarks, architecture).
 Status: young (v0.2.x), the API still moves. When this file and the compiler disagree, trust `govex check` and the repo docs.
 
 ## Mental model (read this first)
