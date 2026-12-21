@@ -71,6 +71,7 @@ func buildShadowGo(goxText string) shadowDoc {
 
 	inHTMLReturn := false
 	htmlParenDepth := 0
+	htmlExprBraceDepth := 0
 	inGoBlock := false
 	goBlockParenDepth := 0
 	goJSXTagKind := 0
@@ -196,11 +197,31 @@ func buildShadowGo(goxText string) shadowDoc {
 				continue
 			}
 
+			if htmlExprBraceDepth > 0 {
+				htmlExprBraceDepth += countBraceDelta(line)
+				if htmlExprBraceDepth <= 0 {
+					htmlExprBraceDepth = 0
+					out[i] = stripLastOuterJSXBrace(line)
+				} else {
+					out[i] = line
+				}
+				continue
+			}
+
 			htmlParenDepth += countParenDelta(line)
 			if htmlParenDepth <= 0 {
 				inHTMLReturn = false
+				htmlExprBraceDepth = 0
 				out[i] = "}"
 				continue
+			}
+
+			if delta := countBraceDelta(line); delta > 0 {
+				htmlExprBraceDepth = delta
+				if arrowLine, ok := rewriteMultilineArrowStart(line); ok {
+					out[i] = arrowLine
+					continue
+				}
 			}
 
 			// Extract Go expressions `{expr}` on HTML lines so variables aren't marked unused
@@ -711,6 +732,26 @@ func extractGoExprStatements(line string) string {
 		b.WriteString(expr)
 	}
 	return b.String()
+}
+
+func rewriteMultilineArrowStart(line string) (string, bool) {
+	idx := strings.Index(line, "=>")
+	if idx == -1 {
+		return "", false
+	}
+	after := strings.TrimSpace(line[idx+2:])
+	if !strings.HasPrefix(after, "{") {
+		return "", false
+	}
+	return "_ = func() {", true
+}
+
+func stripLastOuterJSXBrace(line string) string {
+	last := strings.LastIndexByte(line, '}')
+	if last == -1 {
+		return line
+	}
+	return line[:last] + line[last+1:]
 }
 
 // sanitizeAtGoLine strips `@go(` (and its closing `)` when single-line) into

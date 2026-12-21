@@ -294,6 +294,93 @@ export component Header(showSidebarToggle bool) {
 	}
 }
 
+func TestMultilineArrowHandlerCompletionWithGopls(t *testing.T) {
+	if _, err := exec.LookPath("gopls"); err != nil {
+		t.Skip("gopls not installed")
+	}
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/app\n\ngo 1.22\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "_mod.gox"), []byte("map {}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	ctxGo := `package app
+
+type Ctx struct{}
+
+func (Ctx) ToggleDark(persist ...bool) bool { return true }
+
+var ctxVal = Ctx{}
+`
+	if err := os.WriteFile(filepath.Join(dir, "ctx.go"), []byte(ctxGo), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	srv := NewServer(bytes.NewBuffer(nil), io.Discard)
+	defer func() {
+		if srv.gopls != nil {
+			srv.gopls.CloseAll()
+		}
+	}()
+
+	gox := `mod app
+
+type Ctx struct{}
+
+func (Ctx) ToggleDark(persist ...bool) bool { return true }
+
+export component Page() {
+	c := Ctx{}
+	return (
+		<button
+			type="button"
+			onClick={() => {
+				c.
+			}}
+		>
+			Toggle
+		</button>
+	)
+}
+`
+	uri := pathToFileURI(filepath.Join(dir, "Page.gox"))
+	srv.docs[uri] = gox
+
+	lines := strings.Split(gox, "\n")
+	compLine := 12
+	compCol := strings.Index(lines[compLine], "c.") + len("c.")
+	items := srv.complete(uri, compLine, compCol)
+	found := false
+	for _, it := range items {
+		if it.Label == "ToggleDark" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected ToggleDark completion inside multiline arrow handler, got %+v\nshadow:\n%s", items, buildShadowGo(gox).Code)
+	}
+
+	// Also verify ctx. inside multiline arrow handler resolves *goxrt.Context methods (including ToggleDark)
+	goxCtx := strings.Replace(gox, "\t\t\t\tc.", "\t\t\t\tctx.", 1)
+	srv.docs[uri] = goxCtx
+	ctxLines := strings.Split(goxCtx, "\n")
+	ctxCol := strings.Index(ctxLines[compLine], "ctx.") + len("ctx.")
+	ctxItems := srv.complete(uri, compLine, ctxCol)
+	foundCtx := false
+	for _, it := range ctxItems {
+		if it.Label == "ToggleDark" {
+			foundCtx = true
+			break
+		}
+	}
+	if !foundCtx {
+		t.Fatalf("expected ctx.ToggleDark completion inside multiline arrow handler, got %+v\nshadow:\n%s", ctxItems, buildShadowGo(goxCtx).Code)
+	}
+}
+
 func TestBuildShadowGoPreservesDirectiveLookalikes(t *testing.T) {
 	input := []string{
 		"mod App",
