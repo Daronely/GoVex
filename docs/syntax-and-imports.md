@@ -38,6 +38,7 @@ export component App() {
 ```
 
 1. **`mod <name>`**: Declares the Go package name for generated `.go` output.
+   - **Reserved `mod` names**: `__app__` (used in `_app.gox` for the root `app { ... }` and `routes { ... }` entrypoint) and `__route__` (used in sub-router files that `export routes Name { ... }` independently of their directory's `mod`). Do not use `__app__` or `__route__` for regular component files.
 2. **`from "<alias>" use ...`**: Imports GoX components or `.css` stylesheets using aliases defined in `_mod.gox`.
 3. **`import (...)` / `import "..."`**: Standard Go package imports only.
 4. **Top-level Go declarations (optional)**: Reusable `type`, `const`, `var`, and `func` declarations placed strictly after `from` and `import` (e.g. shared structs, helper functions, methods, and module-level `styles.Style` values).

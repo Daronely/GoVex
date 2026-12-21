@@ -847,3 +847,50 @@ func TestCheckAppStillRequiresEntrypoint(t *testing.T) {
 		t.Fatalf("Check() error = %v; want missing app entrypoint", err)
 	}
 }
+
+func TestPreviewModeExtensionPackage(t *testing.T) {
+	// 1. Non-extension project must reject --preview.
+	appDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(appDir, "App.gox"), []byte("mod app\nexport component App() { return <div /> }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bApp, err := NewBuilder(appDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bApp.PreviewFile = "App.gox"
+	if _, err := bApp.Check(); err == nil || !strings.Contains(err.Error(), "--preview is only supported in a GoVex extension project") {
+		t.Fatalf("expected non-extension error, got %v", err)
+	}
+
+	// 2. Extension package with pkg { ... } can preview examples/playground.gox using its pkg name alias.
+	extDir := t.TempDir()
+	for _, sub := range []string{"ui", "examples"} {
+		if err := os.Mkdir(filepath.Join(extDir, sub), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := map[string]string{
+		"_mod.gox":                "pkg {\n    name -> \"widgets\"\n    entry -> \"./index.gox\"\n}\nmap {\n    ui -> \"./ui/\"\n}\n",
+		"index.gox":               "mod widgets\n\nfrom \"ui\" export { Widget }\n",
+		"ui/Widget.gox":           "mod ui\n\nexport component Widget() { return <span>Widget</span> }\n",
+		"examples/playground.gox": "mod playground\n\nfrom \"widgets\" use { Widget }\n\nexport component App() {\n    return <main><Widget /></main>\n}\n",
+	}
+	for rel, content := range files {
+		if err := os.WriteFile(filepath.Join(extDir, rel), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bExt, err := NewBuilder(extDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bExt.PreviewFile = "examples/playground.gox"
+	checked, err := bExt.Check()
+	if err != nil {
+		t.Fatalf("Check() with --preview failed: %v", err)
+	}
+	if checked < 2 {
+		t.Fatalf("expected at least 2 checked files, got %d", checked)
+	}
+}

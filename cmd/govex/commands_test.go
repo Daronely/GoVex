@@ -341,8 +341,8 @@ func TestCliFmt(t *testing.T) {
 }
 
 func TestAllowLocalExtFlags(t *testing.T) {
-	if _, _, _, allow, err := parseDevArgs([]string{"--allow-local-ext", "."}); err != nil || !allow {
-		t.Fatalf("parseDevArgs: allow=%v err=%v", allow, err)
+	if cfg, err := parseDevArgs([]string{"--allow-local-ext", "."}); err != nil || !cfg.allowLocalExt {
+		t.Fatalf("parseDevArgs: cfg=%+v err=%v", cfg, err)
 	}
 	if _, _, _, _, allow, err := parseBuildArgs([]string{"--allow-local-ext", "."}); err != nil || !allow {
 		t.Fatalf("parseBuildArgs: allow=%v err=%v", allow, err)

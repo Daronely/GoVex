@@ -106,7 +106,19 @@ Because Vex resolves imports per symbol, if a consumer only imports `Alert`, `Ba
 
 ## 5. Test Locally Before Publishing
 
-In a test GoVex app's `_mod.gox`, point an alias directly to your local package directory:
+### Option A — Preview a `.gox` file directly from the extension root (recommended)
+
+Inside an extension repo whose `_mod.gox` declares `pkg { ... }`, you can preview any `.gox` file (such as `examples/playground.gox` exporting `component App()`) without creating a separate `go.mod`:
+
+```bash
+govex dev --preview examples/playground.gox
+```
+
+GoVex automatically mounts your extension under its `pkg.name` alias and watches both the preview file and your extension components. (`--preview` only works inside a `pkg { ... }` extension repository.)
+
+### Option B — Full consumer test app
+
+In a separate test GoVex app's `_mod.gox`, point an alias directly to your local package directory:
 
 ```go
 map {

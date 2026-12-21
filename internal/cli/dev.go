@@ -30,6 +30,7 @@ type DevOptions struct {
 	InternalPort  int
 	ClientJS      bool
 	AllowLocalExt bool
+	PreviewFile   string
 }
 
 func newDevBuilder(opts DevOptions) (*Builder, error) {
@@ -39,6 +40,7 @@ func newDevBuilder(opts DevOptions) (*Builder, error) {
 	}
 	builder.ClientJS = opts.ClientJS
 	builder.AllowLocalExt = opts.AllowLocalExt
+	builder.PreviewFile = opts.PreviewFile
 	return builder, nil
 }
 

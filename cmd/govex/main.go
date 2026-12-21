@@ -67,12 +67,18 @@ func run(args []string) int {
 		}
 
 	case "dev":
-		dir, port, clientJS, allowLocalExt, err := parseDevArgs(args[1:])
+		cfg, err := parseDevArgs(args[1:])
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "govex dev error: %v\n", err)
 			return 1
 		}
-		if err := cli.RunDev(cli.DevOptions{ProjectDir: dir, Port: port, ClientJS: clientJS, AllowLocalExt: allowLocalExt}); err != nil {
+		if err := cli.RunDev(cli.DevOptions{
+			ProjectDir:    cfg.dir,
+			Port:          cfg.port,
+			ClientJS:      cfg.clientJS,
+			AllowLocalExt: cfg.allowLocalExt,
+			PreviewFile:   cfg.previewFile,
+		}); err != nil {
 			fmt.Fprintf(os.Stderr, "govex dev error: %v\n", err)
 			return 1
 		}
@@ -188,7 +194,7 @@ func printUsage() {
 
 Usage:
   govex init [dir] [--template app|minimal|flow|fullstack] [--force] Scaffold a new GoVex starter project
-  govex dev [dir] [--port 3000] [--client-js] [--allow-local-ext] Start dev server with live reload & zero-downtime proxy
+  govex dev [dir] [--port 3000] [--client-js] [--allow-local-ext] [--preview <file.gox>] Start dev server with live reload & zero-downtime proxy
   govex check [dir] [--allow-local-ext]            Check project sources without building a binary
   govex doctor [dir]                               Diagnose local environment and project setup
   govex build [dir] [-o <binary>] [--port 3000] [--client-js] [--allow-local-ext] Compile .gox files with Vex and build a single native binary
@@ -305,42 +311,61 @@ func runInit(args []string) error {
 	return nil
 }
 
-func parseDevArgs(args []string) (dir string, port int, clientJS, allowLocalExt bool, err error) {
-	dir = "."
-	port = 3000
+type devArgsConfig struct {
+	dir           string
+	port          int
+	clientJS      bool
+	allowLocalExt bool
+	previewFile   string
+}
+
+func parseDevArgs(args []string) (devArgsConfig, error) {
+	cfg := devArgsConfig{dir: ".", port: 3000}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
 		case arg == "--client-js":
-			clientJS = true
+			cfg.clientJS = true
 		case arg == "--allow-local-ext":
-			allowLocalExt = true
+			cfg.allowLocalExt = true
+		case arg == "--preview":
+			if i+1 >= len(args) {
+				return devArgsConfig{}, fmt.Errorf("missing .gox file path for --preview")
+			}
+			i++
+			cfg.previewFile = args[i]
+		case strings.HasPrefix(arg, "--preview="):
+			val := strings.TrimPrefix(arg, "--preview=")
+			if strings.TrimSpace(val) == "" {
+				return devArgsConfig{}, fmt.Errorf("missing .gox file path for --preview")
+			}
+			cfg.previewFile = val
 		case arg == "--port" || arg == "-p":
 			if i+1 >= len(args) {
-				return "", 0, false, false, fmt.Errorf("missing value for %s", arg)
+				return devArgsConfig{}, fmt.Errorf("missing value for %s", arg)
 			}
 			p, convErr := strconv.Atoi(args[i+1])
 			if convErr != nil || p <= 0 || p > 65535 {
-				return "", 0, false, false, fmt.Errorf("invalid port %q", args[i+1])
+				return devArgsConfig{}, fmt.Errorf("invalid port %q", args[i+1])
 			}
-			port = p
+			cfg.port = p
 			i++
 		case strings.HasPrefix(arg, "--port=") || strings.HasPrefix(arg, "-p="):
 			val := strings.SplitN(arg, "=", 2)[1]
 			p, convErr := strconv.Atoi(val)
 			if convErr != nil || p <= 0 || p > 65535 {
-				return "", 0, false, false, fmt.Errorf("invalid port %q", val)
+				return devArgsConfig{}, fmt.Errorf("invalid port %q", val)
 			}
-			port = p
+			cfg.port = p
 		case strings.HasPrefix(arg, "-"):
-			return "", 0, false, false, fmt.Errorf("unknown flag %q", arg)
+			return devArgsConfig{}, fmt.Errorf("unknown flag %q", arg)
 		default:
-			if dir == "." {
-				dir = arg
+			if cfg.dir == "." {
+				cfg.dir = arg
 			}
 		}
 	}
-	return dir, port, clientJS, allowLocalExt, nil
+	return cfg, nil
 }
 
 func runCheck(args []string) error {

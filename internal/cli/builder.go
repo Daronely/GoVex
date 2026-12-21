@@ -54,6 +54,7 @@ type Builder struct {
 	DefaultPort      int    // Default fallback port in generated main.go when PORT is unset (defaults to 3000)
 	ClientJS         bool   // Runs components in the browser where possible
 	AllowLocalExt    bool   // Allows relative .. alias targets in _mod.gox for local extension testing
+	PreviewFile      string // Optional .gox file to preview inside a pkg { ... } extension repo
 	sources          map[string]*goxSource
 }
 
@@ -404,7 +405,28 @@ func (b *Builder) walkGox(visit func(string, vex.Options) error) error {
 
 	var allowedDirs []string
 	var rootEntryFile string
-	if rootPath, rootErr := b.findRootGox(); rootErr == nil {
+	if b.PreviewFile != "" {
+		previewPath, pkgMF, prevErr := b.validatePreviewFile()
+		if prevErr != nil {
+			return prevErr
+		}
+		mf = pkgMF
+		if mf.Pkg.Name != "" {
+			if mf.Aliases == nil {
+				mf.Aliases = make(map[string]string)
+			}
+			if _, exists := mf.Aliases[mf.Pkg.Name]; !exists {
+				mf.Aliases[mf.Pkg.Name] = "."
+			}
+		}
+		rootEntryFile = previewPath
+		allowedDirs = append(allowedDirs, filepath.Dir(previewPath))
+		for _, entry := range mf.Entries {
+			if target, rErr := mf.Resolve(entry.Alias); rErr == nil {
+				allowedDirs = append(allowedDirs, filepath.Clean(target))
+			}
+		}
+	} else if rootPath, rootErr := b.findRootGox(); rootErr == nil {
 		if rootBytes, readErr := os.ReadFile(rootPath); readErr == nil {
 			if rootAST, parseErr := parser.Parse(string(rootBytes)); parseErr == nil && rootAST.App != nil && rootAST.App.Src != "" {
 				rootEntryFile = filepath.Clean(rootPath)
@@ -976,7 +998,43 @@ func isIdentToken(s string) bool {
 //  3. `core/App.gox`
 //  4. `src/App.gox`
 //  5. `App.gox`
+func (b *Builder) validatePreviewFile() (string, *modfile.ModFile, error) {
+	if !hasModFile(b.ProjectDir) {
+		return "", nil, fmt.Errorf("--preview is only supported in a GoVex extension project (missing _mod.gox with pkg { ... })")
+	}
+	mf, err := modfile.LoadWithOptions(b.ProjectDir, modfile.LoadOptions{AllowLocalExt: b.AllowLocalExt})
+	if err != nil {
+		return "", nil, err
+	}
+	if !mf.IsPackage() {
+		return "", nil, fmt.Errorf("--preview is only supported in a GoVex extension project (missing pkg { ... } in %s)", mf.FileName)
+	}
+	previewPath := b.PreviewFile
+	if !filepath.IsAbs(previewPath) {
+		previewPath = filepath.Join(b.ProjectDir, previewPath)
+	}
+	previewPath = filepath.Clean(previewPath)
+	if !strings.HasSuffix(previewPath, ".gox") {
+		return "", nil, fmt.Errorf("--preview target must be a .gox file: %s", b.PreviewFile)
+	}
+	info, err := os.Stat(previewPath)
+	if err != nil {
+		return "", nil, fmt.Errorf("--preview file not found (%s): %w", b.PreviewFile, err)
+	}
+	if info.IsDir() {
+		return "", nil, fmt.Errorf("--preview target is a directory, expected a .gox file: %s", b.PreviewFile)
+	}
+	return previewPath, mf, nil
+}
+
 func (b *Builder) findRootGox() (string, error) {
+	if b.PreviewFile != "" {
+		previewPath, _, err := b.validatePreviewFile()
+		if err != nil {
+			return "", err
+		}
+		return previewPath, nil
+	}
 	if mf, err := modfile.LoadWithOptions(b.ProjectDir, modfile.LoadOptions{AllowLocalExt: b.AllowLocalExt}); err == nil {
 		for _, key := range []string{"root", "app", "route"} {
 			rootPath, err := mf.Resolve(key)

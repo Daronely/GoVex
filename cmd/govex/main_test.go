@@ -195,31 +195,34 @@ func TestParseBuildArgsPort(t *testing.T) {
 }
 
 func TestParseDevArgs(t *testing.T) {
-	dir, port, clientJS, allowLocalExt, err := parseDevArgs([]string{"website", "--port", "8080", "--client-js"})
+	cfg, err := parseDevArgs([]string{"website", "--port", "8080", "--client-js", "--preview", "examples/playground.gox"})
 	if err != nil {
 		t.Fatalf("parseDevArgs failed: %v", err)
 	}
-	if dir != "website" || port != 8080 || !clientJS || allowLocalExt {
-		t.Fatalf("unexpected parsed args: dir=%q port=%d clientJS=%v allowLocalExt=%v", dir, port, clientJS, allowLocalExt)
+	if cfg.dir != "website" || cfg.port != 8080 || !cfg.clientJS || cfg.allowLocalExt || cfg.previewFile != "examples/playground.gox" {
+		t.Fatalf("unexpected parsed args: %+v", cfg)
 	}
 
-	_, port2, _, _, err := parseDevArgs([]string{"-p=4040"})
-	if err != nil || port2 != 4040 {
-		t.Fatalf("expected -p=4040 to parse port 4040, got port=%d err=%v", port2, err)
+	cfg2, err := parseDevArgs([]string{"-p=4040", "--preview=app.gox"})
+	if err != nil || cfg2.port != 4040 || cfg2.previewFile != "app.gox" {
+		t.Fatalf("expected -p=4040 --preview=app.gox, got %+v err=%v", cfg2, err)
 	}
 
-	_, portDefault, clientJSDefault, _, err := parseDevArgs(nil)
-	if err != nil || portDefault != 3000 || clientJSDefault {
-		t.Fatalf("expected defaults port=3000 clientJS=false, got port=%d clientJS=%v err=%v", portDefault, clientJSDefault, err)
+	cfgDef, err := parseDevArgs(nil)
+	if err != nil || cfgDef.port != 3000 || cfgDef.clientJS || cfgDef.previewFile != "" {
+		t.Fatalf("expected defaults port=3000 clientJS=false, got %+v err=%v", cfgDef, err)
 	}
 
 	for _, bad := range [][]string{
 		{"--port"},
 		{"--port", "0"},
+		{"--port", "70000"},
 		{"--port=abc"},
+		{"--preview"},
+		{"--preview="},
 		{"--unknown"},
 	} {
-		if _, _, _, _, err := parseDevArgs(bad); err == nil {
+		if _, err := parseDevArgs(bad); err == nil {
 			t.Errorf("expected error for args %v, got nil", bad)
 		}
 	}

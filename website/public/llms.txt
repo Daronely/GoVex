@@ -246,6 +246,8 @@ export component ProjectDetail(nav *router.Nav, id string) {
 - Programmatic: `nav.Go("/x")`, `nav.Replace("/x")`, `nav.Path()`, `nav.Query("q")`, `nav.IsActive("/x")`.
 - A route param that is declared `int` and fails to parse falls through to the 404 route.
 - Sub-routers: a file with `mod __route__` and `export routes Admin { layout AdminShell; guard auth.RequireAdmin; "/" -> Dashboard }`; mount with `"/admin" -> Admin`. A guard is `func(ctx context.Context) (redirect string, ok bool)`.
+- Reserved `mod` names: `__app__` (root `_app.gox`) and `__route__` (standalone sub-router file). Do not use them in regular component files.
+- Extension preview: inside a `pkg { ... }` extension repo, `govex dev --preview <file.gox>` previews a `.gox` file directly without a separate `go.mod`.
 - Layouts take no required props. Layout `state` survives navigation.
 
 ## Shared and global state: `flow` (package `pkg/flow`)
