@@ -357,3 +357,51 @@ func TestRemoveMapEntry(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalExtensionMapping(t *testing.T) {
+	root := t.TempDir()
+	extDir := filepath.Join(root, "vexui")
+	appDir := filepath.Join(extDir, "examples", "playground")
+	plainDir := filepath.Join(root, "plain")
+	for _, d := range []string{extDir, appDir, plainDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(extDir, "_mod.gox"), []byte("pkg {\n\tname -> \"vexui\"\n\tentry -> \"entry.gox\"\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Valid local extension target
+	mfValid, err := Parse(`map { vexui -> local "../../" }`)
+	if err != nil {
+		t.Fatalf("unexpected parse error: %v", err)
+	}
+	if !mfValid.Entries[0].Local || mfValid.Entries[0].Target != "../../" {
+		t.Fatalf("unexpected entry: %+v", mfValid.Entries[0])
+	}
+	mfValid.RootDir = appDir
+	if diags := mfValid.ValidatePaths(); diags.HasErrors() {
+		t.Fatalf("expected valid local extension to pass without --allow-local-ext, got %v", diags)
+	}
+
+	// Target escaping root without `local` or `--allow-local-ext` still fails with E021
+	mfNoLocal, err := Parse(`map { vexui -> "../../" }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mfNoLocal.RootDir = appDir
+	if diags := mfNoLocal.ValidatePaths(); !strings.Contains(diags.Error(), "E021") {
+		t.Fatalf("expected E021 without local keyword, got %v", diags)
+	}
+
+	// `local` pointing to a non-extension directory (no pkg { ... }) fails with E021
+	mfNotExt, err := Parse(`map { plain -> local "../../../plain" }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mfNotExt.RootDir = appDir
+	if diags := mfNotExt.ValidatePaths(); !strings.Contains(diags.Error(), "is not a GoVex extension") {
+		t.Fatalf("expected non-extension error, got %v", diags)
+	}
+}

@@ -118,19 +118,19 @@ GoVex automatically mounts your extension under its `pkg.name` alias and watches
 
 ### Option B — Full consumer test app
 
-In a separate test GoVex app's `_mod.gox`, point an alias directly to your local package directory:
+In a separate test GoVex app's `_mod.gox`, mark the alias with `local` so GoVex and the IDE LSP know it points to a local extension (`pkg { ... }`) outside the app root:
 
 ```go
 map {
-    myui -> "../my-govex-ui/"
+    myui -> local "../my-govex-ui/"
 }
 ```
 
-Then run with `--allow-local-ext` (so relative `..` paths outside the test app root are permitted without triggering `E021`):
+GoVex verifies that `../my-govex-ui/_mod.gox` declares a `pkg { ... }` block and permits the relative path without `E021` in `govex check`, `govex dev`, and your editor. (You can also pass `--allow-local-ext` on the CLI if you prefer not to edit `_mod.gox`.)
 
 ```bash
-govex check --allow-local-ext
-govex dev --allow-local-ext
+govex check
+govex dev
 ```
 
 Verify that:

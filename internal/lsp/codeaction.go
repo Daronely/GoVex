@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/newoxanamerym/GoVex/internal/modfile"
 	"github.com/newoxanamerym/GoVex/internal/parser"
 )
 
@@ -71,6 +72,8 @@ func (s *Server) codeActions(uri string, diagnostics []json.RawMessage, only []s
 			action = staleDeclQuickFix(uri, text, d)
 		case "E031":
 			action = s.exportQuickFix(uri, text, d)
+		case "E021":
+			action = localExtQuickFix(uri, text, d)
 		}
 		if action != nil {
 			action.Kind = "quickfix"
@@ -149,6 +152,37 @@ func staleDeclQuickFix(uri, text string, d codeActionDiagnostic) *codeAction {
 					End:   lspPosition{Line: lineNum, Character: utf16Len(line[:end])},
 				},
 				NewText: newText,
+			}},
+		}},
+	}
+}
+
+func localExtQuickFix(uri, text string, d codeActionDiagnostic) *codeAction {
+	if !modfile.IsModFile(filepath.Base(uriToPath(uri))) {
+		return nil
+	}
+	if !strings.HasPrefix(d.Message, "path escapes project root:") {
+		return nil
+	}
+	lines := strings.Split(text, "\n")
+	lineNum := d.Range.Start.Line
+	if lineNum < 0 || lineNum >= len(lines) {
+		return nil
+	}
+	line := lines[lineNum]
+	byteCol := utf16OffsetToByte(line, d.Range.Start.Character)
+	if byteCol < 0 || byteCol >= len(line) || line[byteCol] != '"' {
+		return nil
+	}
+	return &codeAction{
+		Title: `Mark as local extension (local "...")`,
+		Edit: workspaceEdit{Changes: map[string][]textEdit{
+			uri: {{
+				Range: lspRange{
+					Start: lspPosition{Line: lineNum, Character: d.Range.Start.Character},
+					End:   lspPosition{Line: lineNum, Character: d.Range.Start.Character},
+				},
+				NewText: "local ",
 			}},
 		}},
 	}
@@ -360,4 +394,22 @@ func utf16Len(s string) int {
 		}
 	}
 	return n
+}
+
+func utf16OffsetToByte(s string, utf16Offset int) int {
+	if utf16Offset <= 0 {
+		return 0
+	}
+	units := 0
+	for i, r := range s {
+		if units >= utf16Offset {
+			return i
+		}
+		if r >= 0x10000 {
+			units += 2
+		} else {
+			units++
+		}
+	}
+	return len(s)
 }

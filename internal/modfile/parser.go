@@ -98,6 +98,12 @@ func (p *modParser) parseBlockEntry(blockName string) (Entry, bool, error) {
 	if err := p.skipWhitespaceAndComments(); err != nil {
 		return Entry{}, false, err
 	}
+	if blockName == "map" && p.consumeKeyword("local") {
+		entry.Local = true
+		if err := p.skipWhitespaceAndComments(); err != nil {
+			return Entry{}, false, err
+		}
+	}
 	entry.TargetCol = p.col
 	value, err := p.readQuotedString()
 	if err != nil {
@@ -239,6 +245,23 @@ func (p *modParser) consumeString(s string) bool {
 		return true
 	}
 	return false
+}
+
+func (p *modParser) consumeKeyword(kw string) bool {
+	if !strings.HasPrefix(p.src[p.pos:], kw) {
+		return false
+	}
+	nextPos := p.pos + len(kw)
+	if nextPos < len(p.src) {
+		ch := p.src[nextPos]
+		if ch == '_' || ch == '-' || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') {
+			return false
+		}
+	}
+	for i := 0; i < len(kw); i++ {
+		p.advance()
+	}
+	return true
 }
 
 func (p *modParser) skipWhitespaceAndComments() error {

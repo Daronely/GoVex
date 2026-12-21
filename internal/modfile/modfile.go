@@ -25,6 +25,7 @@ func IsModFile(baseName string) bool {
 type Entry struct {
 	Alias     string
 	Target    string
+	Local     bool
 	Line      int
 	Col       int
 	TargetCol int

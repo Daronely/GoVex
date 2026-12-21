@@ -1705,3 +1705,37 @@ func TestDidChangeWatchedFilesRefreshesGoplsDefinition(t *testing.T) {
 	_ = pw.Close()
 	<-outDone
 }
+
+func TestCodeActionQuickFixE021Local(t *testing.T) {
+	root := t.TempDir()
+	extDir := filepath.Join(root, "vexui")
+	appDir := filepath.Join(extDir, "examples", "playground")
+	if err := os.MkdirAll(appDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extDir, "_mod.gox"), []byte("pkg {\n\tname -> \"vexui\"\n\tentry -> \"entry.gox\"\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	srv := NewServer(bytes.NewBuffer(nil), &out)
+	srv.gopls = nil
+	modPath := filepath.Join(appDir, "_mod.gox")
+	uri := pathToFileURI(modPath)
+
+	src := "map {\n\tvexui -> \"../../\"\n}\n"
+	diags := openForCodeActions(t, srv, &out, uri, src)
+	e021 := diagnosticsWithCode(diags, "E021")
+	if len(e021) != 1 {
+		t.Fatalf("expected 1 E021 diagnostic, got: %#v", diags)
+	}
+
+	edits := onlyQuickFix(t, requestCodeActions(t, srv, &out, uri, e021), e021[0], uri)
+	fixed := applyTextEdits(t, src, edits)
+	if want := "map {\n\tvexui -> local \"../../\"\n}\n"; fixed != want {
+		t.Fatalf("unexpected E021 quick fix result:\n%s\nwant:\n%s", fixed, want)
+	}
+	for _, d := range ValidateDocument(modPath, fixed) {
+		t.Errorf("expected no diagnostics after applying E021 local quick fix, got: %+v", d)
+	}
+}

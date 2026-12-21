@@ -162,9 +162,9 @@ func (m *ModFile) ValidatePathsWithOptions(opts LoadOptions) diag.List {
 		joined := filepath.Clean(filepath.Join(absRoot, e.Target))
 		rel, relErr := filepath.Rel(absRoot, joined)
 		// E021: Escapes project root (allow sibling packages sharing the same `.gox/pkg/` store,
-		// or any relative local extension when --allow-local-ext is enabled).
+		// explicit `local` extension mappings, or any relative local extension when --allow-local-ext is enabled).
 		if relErr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			if !opts.AllowLocalExt && !sameGoxPkgStore(absRoot, joined) {
+			if !e.Local && !opts.AllowLocalExt && !sameGoxPkgStore(absRoot, joined) {
 				out = append(out, diag.Diagnostic{
 					File:     m.FileName,
 					Line:     e.Line,
@@ -189,6 +189,20 @@ func (m *ModFile) ValidatePathsWithOptions(opts LoadOptions) diag.List {
 				Message:  fmt.Sprintf("target not found: %s", e.Target),
 			})
 			continue
+		}
+
+		if e.Local {
+			if !info.IsDir() || !isLocalExtensionDir(joined) {
+				out = append(out, diag.Diagnostic{
+					File:     m.FileName,
+					Line:     e.Line,
+					Col:      e.TargetCol,
+					Code:     "E021",
+					Severity: diag.Error,
+					Message:  fmt.Sprintf("local target %s is not a GoVex extension (missing pkg { ... } in _mod.gox)", e.Target),
+				})
+				continue
+			}
 		}
 
 		// W022: Two aliases pointing to the exact same path
@@ -256,6 +270,21 @@ func sameGoxPkgStore(pkgRoot, target string) bool {
 		return false
 	}
 	return p1[:i1+len(marker)] == p2[:i2+len(marker)]
+}
+
+func isLocalExtensionDir(dir string) bool {
+	for _, name := range []string{FileName, AltFileName} {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			continue
+		}
+		mf, err := ParseWithName(name, string(data))
+		if err != nil {
+			return false
+		}
+		return mf.Pkg != nil && mf.Pkg.Name != ""
+	}
+	return false
 }
 
 func isNestedSubdir(parentAbs, childAbs string) bool {
