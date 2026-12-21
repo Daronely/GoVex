@@ -64,6 +64,12 @@ func (s *wsSession) handleEvent(msg clientMessage) {
 		}
 		return
 	}
+	if msg.Type == "dark" && msg.Dark != nil {
+		if s.rtCtx.SyncClientDark(*msg.Dark) {
+			s.pushPatch()
+		}
+		return
+	}
 	if msg.Type == "navigate" {
 		p, q := splitWSPath(msg.Path)
 		s.rtCtx.SetLocation(p, q)

@@ -125,6 +125,15 @@ func (s *wsSession) pushPatch() {
 	isNav := s.lastPath != "" && (curPath != s.lastPath || navURL != "")
 	s.lastPath = curPath
 
+	darkVal, darkSet, darkPersist := s.rtCtx.DarkState()
+	darkChanged := darkSet && (s.lastDark == nil || *s.lastDark != darkVal)
+	var darkPtr *darkPayload
+	if darkChanged {
+		darkPtr = &darkPayload{Enabled: darkVal, Persist: darkPersist}
+		v := darkVal
+		s.lastDark = &v
+	}
+
 	if s.gen == 0 && s.ssrHash != "" && ssrDigest(nextHTML, nextCSS, nextTitle, nextHead) == s.ssrHash {
 		s.gen = 1
 		s.lastHTML = nextHTML
@@ -135,16 +144,18 @@ func (s *wsSession) pushPatch() {
 		s.clientSynced = false
 		s.recordGenHandlersLocked(s.gen, s.rtCtx.HandlersSnapshot(), false)
 		s.sendJSON(serverMessage{
-			Type:     "mount",
-			Gen:      s.gen,
-			Viewport: s.rtCtx.UsesViewport(),
-			Events:   events,
-			Effects:  effectsPtr,
+			Type:      "mount",
+			Gen:       s.gen,
+			Viewport:  s.rtCtx.UsesViewport(),
+			TrackDark: s.rtCtx.UsesDark(),
+			Dark:      darkPtr,
+			Events:    events,
+			Effects:   effectsPtr,
 		})
 		return
 	}
 
-	if nextHTML == s.lastHTML && nextCSS == s.lastCSS && nextTitle == s.lastTitle && nextHead == s.lastHead && navURL == "" && len(events) == 0 && !effectsChanged {
+	if nextHTML == s.lastHTML && nextCSS == s.lastCSS && nextTitle == s.lastTitle && nextHead == s.lastHead && navURL == "" && len(events) == 0 && !effectsChanged && !darkChanged {
 		s.flushAckLocked()
 		return
 	}
@@ -164,16 +175,18 @@ func (s *wsSession) pushPatch() {
 	s.clientSynced = true
 
 	msg := serverMessage{
-		Type:     "patch",
-		Ack:      s.lastAckSeq.Load(),
-		HTML:     changed,
-		Keep:     keep,
-		Parts:    parts,
-		Gen:      s.gen,
-		Nav:      isNav,
-		Viewport: s.rtCtx.UsesViewport(),
-		Events:   events,
-		Effects:  effectsPtr,
+		Type:      "patch",
+		Ack:       s.lastAckSeq.Load(),
+		HTML:      changed,
+		Keep:      keep,
+		Parts:     parts,
+		Gen:       s.gen,
+		Nav:       isNav,
+		Viewport:  s.rtCtx.UsesViewport(),
+		TrackDark: s.rtCtx.UsesDark(),
+		Dark:      darkPtr,
+		Events:    events,
+		Effects:   effectsPtr,
 	}
 	s.lastEffects = effects
 	if msg.Ack > s.lastSentAck {
