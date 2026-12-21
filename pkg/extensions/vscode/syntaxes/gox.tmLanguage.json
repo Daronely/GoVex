@@ -138,6 +138,13 @@
           "match": "->|=>"
         },
         {
+          "name": "storage.modifier.local.gox",
+          "match": "(?<=->)\\s*\\b(local)\\b(?=\\s*\")",
+          "captures": {
+            "1": { "name": "storage.modifier.local.gox" }
+          }
+        },
+        {
           "name": "keyword.control.go",
           "match": "\\b(layout|guard)\\b"
         },
@@ -212,6 +219,13 @@
         {
           "name": "keyword.operator.arrow.gox",
           "match": "->|=>"
+        },
+        {
+          "name": "storage.modifier.local.gox",
+          "match": "(?<=->)\\s*\\b(local)\\b(?=\\s*\")",
+          "captures": {
+            "1": { "name": "storage.modifier.local.gox" }
+          }
         }
       ]
     },
