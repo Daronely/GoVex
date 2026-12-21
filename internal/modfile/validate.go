@@ -228,13 +228,18 @@ func (m *ModFile) ValidatePathsWithOptions(opts LoadOptions) diag.List {
 		}
 	}
 
-	// W023: Warn when a directory alias is an ancestor of another configured alias.
+	// W023: Warn when a directory alias is an ancestor of another configured alias,
+	// unless the parent alias is an explicit `local` extension root (e.g. website/ or examples/ inside an extension repo).
 	for i := range dirEntries {
+		parent := dirEntries[i]
+		if parent.entry.Local {
+			continue
+		}
 		for j := range dirEntries {
 			if i == j {
 				continue
 			}
-			parent, child := dirEntries[i], dirEntries[j]
+			child := dirEntries[j]
 			if isNestedSubdir(parent.absPath, child.absPath) {
 				out = append(out, diag.Diagnostic{
 					File:     m.FileName,

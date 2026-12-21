@@ -372,17 +372,20 @@ func TestLocalExtensionMapping(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Valid local extension target
-	mfValid, err := Parse(`map { vexui -> local "../../" }`)
+	// Valid local extension target (even when app aliases live inside the extension repo, no W023)
+	if err := os.MkdirAll(filepath.Join(appDir, "core", "layouts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mfValid, err := Parse("map {\n\tlayouts -> \"./core/layouts/\"\n\tvexui -> local \"../../\"\n}")
 	if err != nil {
 		t.Fatalf("unexpected parse error: %v", err)
 	}
-	if !mfValid.Entries[0].Local || mfValid.Entries[0].Target != "../../" {
-		t.Fatalf("unexpected entry: %+v", mfValid.Entries[0])
+	if !mfValid.Entries[1].Local || mfValid.Entries[1].Target != "../../" {
+		t.Fatalf("unexpected entry: %+v", mfValid.Entries[1])
 	}
 	mfValid.RootDir = appDir
-	if diags := mfValid.ValidatePaths(); diags.HasErrors() {
-		t.Fatalf("expected valid local extension to pass without --allow-local-ext, got %v", diags)
+	if diags := mfValid.ValidatePaths(); len(diags) != 0 {
+		t.Fatalf("expected valid local extension to pass with no errors or W023 warnings, got %v", diags)
 	}
 
 	// Target escaping root without `local` or `--allow-local-ext` still fails with E021
