@@ -76,13 +76,13 @@ my-app/
 │   └── favicon.svg           # Static assets served at `/` and embedded on build
 └── core/
     ├── theme/
-    │   └── styles.go         # Shared reusable Go styles (keeps components readable)
+    │   └── styles.go         # Shared reusable Go styles (split across *.style.go / *.go files as needed)
     ├── layouts/
     │   └── Main.gox          # Shared persistent layout (`<router.Outlet />`)
     └── pages/                # Routed `.gox` pages (`Home.gox`, `About.gox`, `NotFound.gox`)
 ```
 
-> **Architecture tip:** Keep design tokens and reusable `styles.Style` blocks in `core/theme/styles.go` (or external `.css` files loaded via `from "css" use "..."`) rather than inlining large style structs inside `.gox` components.
+> **Architecture tip:** Keep design tokens and reusable `styles.Style` blocks in `core/theme/` (starting with `styles.go` and splitting across files like `tokens.go`, `home.style.go`, `cards.style.go` as the app grows — or external `.css` files loaded via `from "css" use "..."`) rather than inlining large style structs inside `.gox` components.
 
 For minimal single-page starters (`govex init my-app --template minimal`), `root` in `_mod.gox` points directly to `core/App.gox` alongside `core/styles/app.css`.
 

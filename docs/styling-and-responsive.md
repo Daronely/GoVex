@@ -12,7 +12,7 @@ GoVex provides four styling mechanisms, led by `govex/styles` — a typed, pure-
 4. **Standard HTML `class="..."`**: Use any external or utility CSS class names normally.
 
 > [!TIP]
-> **Modularize styles as apps grow:** Keeping large `styles.Style{...}` definitions or long CSS blocks inside every `.gox` component quickly hurts readability. Prefer placing shared design tokens and `styles.Style` definitions in a dedicated Go package (`core/theme/styles.go`, as scaffolded by `govex init`) or importing external stylesheets via `from "css" use "app.css"`. See [Sharing Styles Across Components](#sharing-styles-across-gox-components-via-a-go-package) below.
+> **Modularize styles as apps grow:** Keeping large `styles.Style{...}` definitions or long CSS blocks inside every `.gox` component quickly hurts readability. Prefer placing shared design tokens and `styles.Style` definitions in a dedicated Go package (`core/theme/`, scaffolded with `styles.go` — which you can split across multiple files like `tokens.go`, `home.style.go`, `cards.style.go`) or importing external stylesheets via `from "css" use "app.css"`. See [Sharing Styles Across Components](#sharing-styles-across-gox-components-via-a-go-package) below.
 
 ---
 
@@ -207,8 +207,12 @@ myapp/
     ├── components/
     │   └── Card.gox
     └── theme/
-        └── theme.go
+        ├── tokens.go
+        ├── layout.style.go
+        └── home.style.go
 ```
+
+`core/theme/` is an ordinary Go package: `govex init` creates a single `styles.go` starter file, but you are **not** restricted to one file — split your styles across multiple files (`tokens.go`, `layout.style.go`, `home.style.go`, `cards.style.go`, etc.) as your app grows.
 
 `go.mod` at the project root declares your module path and minimum Go version (Go 1.22+):
 
@@ -220,7 +224,7 @@ go 1.22
 
 > **Note:** `"govex/styles"` works natively in **both** `.gox` components and plain `.go` packages (including `go build ./...`, `go vet ./...`, `go test ./...`, and `gopls`). If your local Go package itself is named `package styles`, alias the import as `goxstyles "govex/styles"`.
 
-### 2. Shared Go styles package (`core/theme/theme.go`)
+### 2. Shared Go styles package (`core/theme/*.go`)
 
 ```go
 package theme

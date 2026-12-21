@@ -24,7 +24,7 @@ my-app/
   core/
     layouts/Main.gox      persistent layout with <router.Outlet />
     pages/Home.gox ...    routed pages
-    theme/styles.go       shared styles.Style values (plain Go)
+    theme/                shared styles.Style values (plain Go; split across styles.go, *.style.go, etc.)
     store/*.go            plain Go: flows, data access, business logic
 ```
 
@@ -187,7 +187,7 @@ var Card = styles.Style{
 - Compose with `base.Merge(styles.Style{...})`. Helpers: `styles.Col(gap)`, `styles.Row(gap)`, `styles.Stack(gap)`, `styles.AutoGrid("240px", gap)`, `styles.Px(16)`, `styles.Fluid(min, pref, max)`, `styles.Colors.Gray900`.
 - Define `fade` with `styles.DefineKeyframes("name", map[string]styles.Style{"from": {...}, "to": {...}})`. Set `Keyframe` to `&fade` for one rule or `Keyframes` to `[]styles.Keyframes{fade, spin}` for several. Set `Animation` and add `ReducedMotion: styles.ReducedMotionNone()`.
 - Styles that read state must be built from `derived` values (W033).
-- Put shared styles in a plain Go package (`core/theme/styles.go`), not inline in components. `<style>`/classes/external CSS (`from "css" use "app.css"`) also work.
+- Put shared styles in a plain Go package (`core/theme/`), not inline in components. You do **not** have to keep everything in a single `styles.go`: `core/theme/` is a regular Go package, so split styles across `tokens.go`, `layout.style.go`, `home.style.go`, etc. as needed. `<style>`/classes/external CSS (`from "css" use "app.css"`) also work.
 - When splitting a theme across `*.style.go` files, give `theme.Set` named fields. For example, with `type Set struct { Landing LandingStyles; Home HomeStyles }` and `var Site Set`, use `theme.Site.Home.BrandLogo` or `theme.Site.Landing.BrandLogo`. If both groups define `BrandLogo`, embedding them anonymously can cause an ambiguous selector at build time even when `govex check` passes.
 - Dark mode is a `body.dark` class; toggle with `@js(document.body.classList.toggle("dark"))`.
 
@@ -222,7 +222,7 @@ routes {
     "/docs/{path...}" -> Docs        // catch-all
     "/old"         => "/"            // redirect (302 on first load)
     _              -> NotFound       // 404 fallback
-}
+}   
 ```
 
 Layout:
