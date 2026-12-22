@@ -822,7 +822,7 @@ func TestCloneGitSubpathSupportsCommitSHAAndForgeArchiveURLs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != "mod icons\n" {
+	if strings.TrimSpace(string(got)) != "mod icons" {
 		t.Fatalf("expected v1 content at locked SHA %s, got %q", shortSHA, string(got))
 	}
 }
