@@ -40,10 +40,11 @@ Use the fields below for CSS declarations. Each accepts a string, and `Style.CSS
 | Margins | `Margin`, `MarginTop`, `MarginRight`, `MarginBottom`, `MarginLeft`, `ScrollMarginTop` |
 | Padding | `Padding`, `PaddingTop`, `PaddingRight`, `PaddingBottom`, `PaddingLeft` |
 | Borders | `Border`, `BorderTop`, `BorderRight`, `BorderBottom`, `BorderLeft`, `BorderColor`, `BorderCollapse`, `Radius` |
-| Color and effects | `Bg`, `Color`, `Shadow`, `BackdropFilter`, `Filter`, `MixBlendMode`, `Opacity`, `ClipPath` |
+| Color and effects | `Bg`, `BackgroundSize`, `BackgroundPosition`, `Color`, `Shadow`, `BackdropFilter`, `Filter`, `MixBlendMode`, `Opacity`, `ClipPath` |
+| SVG | `StrokeDasharray`, `StrokeDashoffset` |
 | Interaction | `Content`, `Cursor`, `PointerEvents`, `Visibility`, `UserSelect`, `Resize`, `Appearance`, `AccentColor`, `ListStyle` |
 | Outline | `Outline`, `OutlineColor`, `OutlineOffset` |
-| Motion | `Transform`, `Transition`, `Animation`, `AnimationTimeline`, `AnimationRange` |
+| Motion | `Transform`, `TransformOrigin`, `TransformStyle`, `Perspective`, `BackfaceVisibility`, `Transition`, `Animation`, `AnimationTimeline`, `AnimationRange`, `WillChange` |
 | Font | `FontFamily`, `FontSize`, `FontWeight`, `FontStyle`, `FontVariantNumeric` |
 | Text | `TextAlign`, `TextDecoration`, `TextDecorationColor`, `TextUnderlineOffset`, `TextTransform`, `TextShadow`, `LineHeight`, `LetterSpacing`, `VerticalAlign` |
 | Wrapping | `WhiteSpace`, `TextOverflow`, `OverflowWrap`, `WordBreak` |
@@ -78,7 +79,7 @@ stickyHeader := styles.Style{
 | `FocusVisible *Style` | `.gx-...:focus-visible { ... }` |
 | `Active *Style` | `.gx-...:active { ... }` |
 | `Disabled *Style` | `.gx-...:disabled { ... }` |
-| `Rules map[string]*Style` | Scoped selectors such as `.gx-...::after` |
+| `Rules map[string]*Style` | Scoped selectors such as `.gx-...::after`, or ancestor selectors using `&` such as `#gox-root[data-gox-state="reconnecting"] &` |
 | `Dark *Style` | `body.dark .gx-... { ... }` |
 | `Themes map[string]*Style` | `[data-theme="<name>"] .gx-... { ... }` |
 | `ThemeDefs []Theme` | Global `:root { ... }` / `[data-theme="<name>"] { ... }` variable palettes (deduplicated once per render pass) |

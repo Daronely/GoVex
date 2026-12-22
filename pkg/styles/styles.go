@@ -60,38 +60,45 @@ type Style struct {
 	PaddingBottom   string
 	PaddingLeft     string
 
-	Bg                string
-	Color             string
-	Border            string
-	BorderTop         string
-	BorderRight       string
-	BorderBottom      string
-	BorderLeft        string
-	BorderColor       string
-	BorderCollapse    string
-	Radius            string
-	Shadow            string
-	BackdropFilter    string
-	Filter            string
-	MixBlendMode      string
-	Opacity           string
-	Content           string
-	Cursor            string
-	PointerEvents     string
-	Visibility        string
-	UserSelect        string
-	Outline           string
-	OutlineColor      string
-	OutlineOffset     string
-	Resize            string
-	Appearance        string
-	AccentColor       string
-	ListStyle         string
-	Transform         string
-	Transition        string
-	Animation         string
-	AnimationTimeline string
-	AnimationRange    string
+	Bg                 string
+	BackgroundSize     string
+	BackgroundPosition string
+	Color              string
+	Border             string
+	BorderTop          string
+	BorderRight        string
+	BorderBottom       string
+	BorderLeft         string
+	BorderColor        string
+	BorderCollapse     string
+	Radius             string
+	Shadow             string
+	BackdropFilter     string
+	Filter             string
+	MixBlendMode       string
+	Opacity            string
+	Content            string
+	Cursor             string
+	PointerEvents      string
+	Visibility         string
+	UserSelect         string
+	Outline            string
+	OutlineColor       string
+	OutlineOffset      string
+	Resize             string
+	Appearance         string
+	AccentColor        string
+	ListStyle          string
+	Transform          string
+	TransformOrigin    string
+	TransformStyle     string
+	Perspective        string
+	BackfaceVisibility string
+	Transition         string
+	Animation          string
+	AnimationTimeline  string
+	AnimationRange     string
+	WillChange         string
 
 	FontFamily          string
 	FontSize            string
@@ -112,6 +119,8 @@ type Style struct {
 	LetterSpacing       string
 	VerticalAlign       string
 	ClipPath            string
+	StrokeDasharray     string
+	StrokeDashoffset    string
 
 	ContainerType string
 	ContainerName string
@@ -134,7 +143,9 @@ type Style struct {
 	Exit          *Style
 
 	// Rules attaches scoped sub-selectors (e.g. "::after", " h2", " > li", "[aria-current]")
-	// emitted as `.gx-xxxx<key>{...}` in CompileClass.
+	// emitted as `.gx-xxxx<key>{...}` in CompileClass. Keys containing a single `&`
+	// place the compiled class at `&`, enabling external ancestor selectors such as
+	// `"#gox-root[data-gox-state=\"reconnecting\"] &"` or `".group:hover & > span"`.
 	Rules map[string]*Style
 
 	// Themes attaches per-theme selector overrides keyed by theme name
@@ -243,6 +254,8 @@ func (s *Style) appendCSS(dst []byte) []byte {
 	writeProp("padding-left", s.PaddingLeft)
 
 	writeProp("background", s.Bg)
+	writeProp("background-size", s.BackgroundSize)
+	writeProp("background-position", s.BackgroundPosition)
 	writeProp("color", s.Color)
 	writeProp("border", s.Border)
 	writeProp("border-top", s.BorderTop)
@@ -270,10 +283,15 @@ func (s *Style) appendCSS(dst []byte) []byte {
 	writeProp("accent-color", s.AccentColor)
 	writeProp("list-style", s.ListStyle)
 	writeProp("transform", s.Transform)
+	writeProp("transform-origin", s.TransformOrigin)
+	writeProp("transform-style", s.TransformStyle)
+	writeProp("perspective", s.Perspective)
+	writeProp("backface-visibility", s.BackfaceVisibility)
 	writeProp("transition", s.Transition)
 	writeProp("animation", s.Animation)
 	writeProp("animation-timeline", s.AnimationTimeline)
 	writeProp("animation-range", s.AnimationRange)
+	writeProp("will-change", s.WillChange)
 
 	writeProp("font-family", s.FontFamily)
 	writeProp("font-size", s.FontSize)
@@ -294,6 +312,8 @@ func (s *Style) appendCSS(dst []byte) []byte {
 	writeProp("letter-spacing", s.LetterSpacing)
 	writeProp("vertical-align", s.VerticalAlign)
 	writeProp("clip-path", s.ClipPath)
+	writeProp("stroke-dasharray", s.StrokeDasharray)
+	writeProp("stroke-dashoffset", s.StrokeDashoffset)
 	writeProp("container-type", s.ContainerType)
 	writeProp("container-name", s.ContainerName)
 

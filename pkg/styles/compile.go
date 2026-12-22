@@ -343,6 +343,23 @@ func writeExitRule(rules []byte, classOffsets []int, ec emitCtx, sub *Style) ([]
 	return closeRule(rules, classOffsets, mark, offs, sub, ec.atEnd)
 }
 
+func applyRuleSelector(base emitCtx, k string) (emitCtx, bool) {
+	if !isSafeSelectorSuffix(k) {
+		return base, false
+	}
+	next := base
+	if before, after, hasAmp := strings.Cut(k, "&"); hasAmp {
+		if strings.Contains(after, "&") {
+			return base, false
+		}
+		next.selPrefix = base.selPrefix + before
+		next.suffix = base.suffix + after
+		return next, true
+	}
+	next.suffix = base.suffix + k
+	return next, true
+}
+
 func emitStyle(rules []byte, classOffsets []int, ec emitCtx, sub *Style, visiting []*Style) ([]byte, []int) {
 	if sub == nil || ec.depth > maxEmitDepth {
 		return rules, classOffsets
@@ -402,13 +419,15 @@ func emitStyle(rules []byte, classOffsets []int, ec emitCtx, sub *Style, visitin
 		sort.Strings(keys)
 		for _, k := range keys {
 			child := sub.Rules[k]
-			if child == nil || !isSafeSelectorSuffix(k) {
+			if child == nil {
 				continue
 			}
-			next.suffix = ec.suffix + k
-			rules, classOffsets = emitStyle(rules, classOffsets, next, child, visiting)
+			nextRule, ok := applyRuleSelector(next, k)
+			if !ok {
+				continue
+			}
+			rules, classOffsets = emitStyle(rules, classOffsets, nextRule, child, visiting)
 		}
-		next.suffix = ec.suffix
 	}
 
 	if !ec.hasMedia {
@@ -551,10 +570,14 @@ func (s Style) CompileClass() (string, string) {
 		sort.Strings(keys)
 		for _, k := range keys {
 			child := s.Rules[k]
-			if child == nil || !isSafeSelectorSuffix(k) {
+			if child == nil {
 				continue
 			}
-			rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{suffix: k, atEnd: "}\n", depth: 1}, child, visiting)
+			ruleCtx, ok := applyRuleSelector(emitCtx{atEnd: "}\n", depth: 1}, k)
+			if !ok {
+				continue
+			}
+			rules, classOffsets = emitStyle(rules, classOffsets, ruleCtx, child, visiting)
 		}
 	}
 

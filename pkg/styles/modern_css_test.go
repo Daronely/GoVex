@@ -246,3 +246,94 @@ func TestMergeModernCSSFields(t *testing.T) {
 		t.Fatalf("ThemeDefs merge aliased base map")
 	}
 }
+
+func TestParentSelectorsInRules(t *testing.T) {
+	s := Style{
+		Display: "none",
+		Rules: map[string]*Style{
+			"::after": {Content: `""`},
+			`#gox-root[data-gox-state="reconnecting"] &`: {
+				Display: "block",
+				Hover:   &Style{Opacity: "0.9"},
+				Lg:      &Style{Padding: Px(12)},
+			},
+			`.group:hover & > span`: {Color: "#38bdf8"},
+			`& .bad &`:              {Display: "inline"},
+			`bad { &`:               {Display: "inline"},
+			`</style> &`:            {Display: "inline"},
+		},
+		Dark: &Style{
+			Rules: map[string]*Style{
+				`[data-busy="1"] &`: {Opacity: "0.5"},
+			},
+		},
+	}
+	cls, css := s.CompileClass()
+	for _, want := range []string{
+		"." + cls + `::after{content:"";}`,
+		`#gox-root[data-gox-state="reconnecting"] .` + cls + `{display:block;}`,
+		`#gox-root[data-gox-state="reconnecting"] .` + cls + `:hover{opacity:0.9;}`,
+		`@media (min-width: 1024px){#gox-root[data-gox-state="reconnecting"] .` + cls + `{padding:12px;}}`,
+		`.group:hover .` + cls + ` > span{color:#38bdf8;}`,
+		`body.dark [data-busy="1"] .` + cls + `{opacity:0.5;}`,
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %q in:\n%s", want, css)
+		}
+	}
+	for _, bad := range []string{".bad", "bad {", "</style>"} {
+		if strings.Contains(css, bad) {
+			t.Errorf("unsafe or multi-& selector %q leaked into:\n%s", bad, css)
+		}
+	}
+}
+
+func TestAdvancedAnimationAndSVGProps(t *testing.T) {
+	base := Style{
+		BackgroundSize:     "200% 200%",
+		BackgroundPosition: "0% 50%",
+		TransformOrigin:    "center center",
+		TransformStyle:     "preserve-3d",
+		Perspective:        "800px",
+		BackfaceVisibility: "hidden",
+		WillChange:         "transform, opacity",
+		StrokeDasharray:    "100",
+		StrokeDashoffset:   "40",
+	}
+	wantCSS := strings.Join([]string{
+		"background-size:200% 200%;",
+		"background-position:0% 50%;",
+		"transform-origin:center center;",
+		"transform-style:preserve-3d;",
+		"perspective:800px;",
+		"backface-visibility:hidden;",
+		"will-change:transform, opacity;",
+		"stroke-dasharray:100;",
+		"stroke-dashoffset:40;",
+	}, "")
+	if got := base.CSS(); got != wantCSS {
+		t.Fatalf("CSS() =\n%q\nwant\n%q", got, wantCSS)
+	}
+
+	s := base
+	s.Hover = &Style{BackgroundPosition: "100% 50%", StrokeDashoffset: "0"}
+	cls, compiled := s.CompileClass()
+	if !strings.Contains(compiled, "."+cls+":hover{background-position:100% 50%;stroke-dashoffset:0;}") {
+		t.Fatalf("unexpected compiled hover rule:\n%s", compiled)
+	}
+
+	merged := base.Merge(Style{
+		BackgroundSize:   "cover",
+		TransformOrigin:  "top left",
+		Perspective:      "1200px",
+		WillChange:       "opacity",
+		StrokeDashoffset: "0",
+	})
+	if merged.BackgroundSize != "cover" || merged.BackgroundPosition != "0% 50%" ||
+		merged.TransformOrigin != "top left" || merged.TransformStyle != "preserve-3d" ||
+		merged.Perspective != "1200px" || merged.BackfaceVisibility != "hidden" ||
+		merged.WillChange != "opacity" || merged.StrokeDasharray != "100" ||
+		merged.StrokeDashoffset != "0" {
+		t.Fatalf("unexpected Merge() result: %+v", merged)
+	}
+}
