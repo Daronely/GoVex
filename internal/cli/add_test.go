@@ -761,3 +761,68 @@ func TestCloneGitSubpathRejectsTraversalAndSymlinkEscape(t *testing.T) {
 		t.Fatalf("expected index.gox in valid cloneGitSubpath dest: %v", err)
 	}
 }
+
+func TestCloneGitSubpathSupportsCommitSHAAndForgeArchiveURLs(t *testing.T) {
+	urls := forgeArchiveURLs(parsedTarget{Host: "github.com", RepoPath: "acme/icons"}, "2006d06f56bf")
+	foundCommitArchive := false
+	for _, u := range urls {
+		if u == "https://github.com/acme/icons/archive/2006d06f56bf.tar.gz" {
+			foundCommitArchive = true
+			break
+		}
+	}
+	if !foundCommitArchive {
+		t.Fatalf("expected direct commit archive URL in forgeArchiveURLs, got %v", urls)
+	}
+
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+	repoDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repoDir, "index.gox"), []byte("mod icons\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"init"},
+		{"config", "user.name", "Test"},
+		{"config", "user.email", "test@example.com"},
+		{"add", "."},
+		{"commit", "-m", "v1"},
+	} {
+		cmd := exec.Command("git", append([]string{"-C", repoDir}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v failed: %v (%s)", args, err, string(out))
+		}
+	}
+	shaOut, err := exec.Command("git", "-C", repoDir, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortSHA := strings.TrimSpace(string(shaOut))[:12]
+
+	// Add a second commit so we prove checkout hits the exact locked commit SHA.
+	if err := os.WriteFile(filepath.Join(repoDir, "index.gox"), []byte("mod icons_v2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"add", "."}, {"commit", "-m", "v2"}} {
+		cmd := exec.Command("git", append([]string{"-C", repoDir}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v failed: %v (%s)", args, err, string(out))
+		}
+	}
+
+	dest := filepath.Join(t.TempDir(), "out")
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := cloneGitSubpath(repoDir, shortSHA, "", dest); err != nil {
+		t.Fatalf("cloneGitSubpath with short commit SHA %s failed: %v", shortSHA, err)
+	}
+	got, err := os.ReadFile(filepath.Join(dest, "index.gox"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "mod icons\n" {
+		t.Fatalf("expected v1 content at locked SHA %s, got %q", shortSHA, string(got))
+	}
+}

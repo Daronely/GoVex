@@ -718,9 +718,11 @@ func forgeArchiveURLs(pt parsedTarget, ver string) []string {
 		if ver == "HEAD" {
 			return []string{fmt.Sprintf("https://github.com/%s/archive/HEAD.tar.gz", pt.RepoPath)}
 		}
+		escaped := url.PathEscape(ver)
 		return []string{
-			fmt.Sprintf("https://github.com/%s/archive/refs/tags/%s.tar.gz", pt.RepoPath, url.PathEscape(ver)),
-			fmt.Sprintf("https://github.com/%s/archive/refs/heads/%s.tar.gz", pt.RepoPath, url.PathEscape(ver)),
+			fmt.Sprintf("https://github.com/%s/archive/refs/tags/%s.tar.gz", pt.RepoPath, escaped),
+			fmt.Sprintf("https://github.com/%s/archive/refs/heads/%s.tar.gz", pt.RepoPath, escaped),
+			fmt.Sprintf("https://github.com/%s/archive/%s.tar.gz", pt.RepoPath, escaped),
 		}
 	case "gitlab.com":
 		// GitLab flattens slashes only in the archive filename.
@@ -934,6 +936,19 @@ func safeJoin(baseDir, rel string) (string, error) {
 	return filepath.Join(baseDir, cleanRel), nil
 }
 
+func isHexCommitSHA(s string) bool {
+	if len(s) < 7 || len(s) > 40 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
 func cloneGitSubpath(gitURL, version, subpath, destDir string) (resolvedVer, commitSHA string, err error) {
 	cloneDir, err := os.MkdirTemp(filepath.Dir(destDir), "git-clone-*")
 	if err != nil {
@@ -941,14 +956,26 @@ func cloneGitSubpath(gitURL, version, subpath, destDir string) (resolvedVer, com
 	}
 	defer os.RemoveAll(cloneDir)
 
-	args := []string{"clone", "--depth", "1"}
-	if version != "" && version != "HEAD" && version != "latest" {
-		args = append(args, "--branch", version)
-	}
-	args = append(args, gitURL, cloneDir)
-	cmd := exec.Command("git", args...)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", "", fmt.Errorf("git clone %s: %w (%s)", gitURL, err, strings.TrimSpace(string(out)))
+	if isHexCommitSHA(version) {
+		// Commit SHAs cannot be passed to `git clone --branch`; clone and check out the exact commit.
+		cmd := exec.Command("git", "clone", gitURL, cloneDir)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return "", "", fmt.Errorf("git clone %s: %w (%s)", gitURL, err, strings.TrimSpace(string(out)))
+		}
+		co := exec.Command("git", "-C", cloneDir, "checkout", "--detach", version)
+		if out, err := co.CombinedOutput(); err != nil {
+			return "", "", fmt.Errorf("git checkout %s (%s): %w (%s)", version, gitURL, err, strings.TrimSpace(string(out)))
+		}
+	} else {
+		args := []string{"clone", "--depth", "1"}
+		if version != "" && version != "HEAD" && version != "latest" {
+			args = append(args, "--branch", version)
+		}
+		args = append(args, gitURL, cloneDir)
+		cmd := exec.Command("git", args...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return "", "", fmt.Errorf("git clone %s: %w (%s)", gitURL, err, strings.TrimSpace(string(out)))
+		}
 	}
 
 	shaCmd := exec.Command("git", "-C", cloneDir, "rev-parse", "HEAD")
