@@ -448,19 +448,33 @@
         else localStorage.removeItem("gox-dark");
       } catch {}
     };
-    const syncInitialDark = () => {
+    const hasSavedDark = () => {
+      try {
+        const saved = localStorage.getItem("gox-dark");
+        if (saved === "1" || saved === "0") return true;
+      } catch {}
+      return !!(document.body && document.body.classList.contains("dark"));
+    };
+    const syncInitialDark = (trackDark) => {
       if (darkSynced) return;
       darkSynced = true;
       let enabled = false;
+      let hasSaved = false;
       try {
         const saved = localStorage.getItem("gox-dark");
         if (saved === "1" || saved === "0") {
           enabled = saved === "1";
-        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          hasSaved = true;
+        } else if (document.body && document.body.classList.contains("dark")) {
+          enabled = true;
+          hasSaved = true;
+        } else if (trackDark && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
           enabled = true;
         }
       } catch {}
-      if (document.body) document.body.classList.toggle("dark", enabled);
+      if ((trackDark || hasSaved) && document.body) {
+        document.body.classList.toggle("dark", enabled);
+      }
       send({ type: "dark", dark: enabled });
     };
 
@@ -510,8 +524,8 @@
         }
         if (msg.dark && typeof msg.dark.enabled === "boolean") {
           applyDark(msg.dark);
-        } else if (msg.trackDark) {
-          syncInitialDark();
+        } else if (msg.trackDark || hasSavedDark()) {
+          syncInitialDark(!!msg.trackDark);
         }
         dispatchServerEvents(msg.events);
         syncClientEffects(msg.effects);
@@ -526,8 +540,8 @@
         }
         if (msg.dark && typeof msg.dark.enabled === "boolean") {
           applyDark(msg.dark);
-        } else if (msg.trackDark && !darkSynced) {
-          syncInitialDark();
+        } else if ((msg.trackDark || hasSavedDark()) && !darkSynced) {
+          syncInitialDark(!!msg.trackDark);
         }
         // A patch describes the page as new text and [from, to) ranges of the page before.
         // keep is short for one change: the lengths to reuse before and after msg.html.
