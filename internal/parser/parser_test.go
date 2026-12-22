@@ -375,6 +375,50 @@ export routes SubRoutes {
 	}
 }
 
+func TestParseScopedLayoutAndGuardBlocks(t *testing.T) {
+	src := `mod __app__
+
+routes {
+	"/" -> Home
+	layout Main {
+		"/docs" -> Docs
+		guard auth.Require {
+			layout AdminShell {
+				"/admin" -> Admin
+			}
+		}
+		_ -> NotFound
+	}
+}
+`
+	f, err := Parse(src)
+	if err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	if len(f.Routes) != 1 {
+		t.Fatalf("expected 1 RouteBlock, got %d", len(f.Routes))
+	}
+	rb := f.Routes[0]
+	if len(rb.Layouts) != 0 || len(rb.Guards) != 0 || len(rb.Entries) != 2 {
+		t.Fatalf("unexpected top-level RouteBlock: %+v", rb)
+	}
+	mainGroup := rb.Entries[1]
+	if mainGroup.Kind != RouteGroup || mainGroup.Pattern != "" || len(mainGroup.Layouts) != 1 || mainGroup.Layouts[0] != "Main" {
+		t.Fatalf("unexpected scoped layout group: %+v", mainGroup)
+	}
+	if len(mainGroup.Children) != 3 {
+		t.Fatalf("expected 3 children inside layout Main { ... }, got %d", len(mainGroup.Children))
+	}
+	guardGroup := mainGroup.Children[1]
+	if guardGroup.Kind != RouteGroup || len(guardGroup.Guards) != 1 || guardGroup.Guards[0] != "auth.Require" {
+		t.Fatalf("unexpected scoped guard group: %+v", guardGroup)
+	}
+	innerLayout := guardGroup.Children[0]
+	if innerLayout.Kind != RouteGroup || len(innerLayout.Layouts) != 1 || innerLayout.Layouts[0] != "AdminShell" {
+		t.Fatalf("unexpected nested scoped layout group: %+v", innerLayout)
+	}
+}
+
 func TestParseFlowAndDerivedFlowDecls(t *testing.T) {
 	src := `mod ui
 

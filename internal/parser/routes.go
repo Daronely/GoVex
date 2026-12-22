@@ -194,13 +194,43 @@ func (p *parser) parseRouteBody() (layouts []string, guards []string, entries []
 			if err != nil {
 				return nil, nil, nil, fmt.Errorf("layout: %w", err)
 			}
-			layouts = append(layouts, target)
+			p.skipWhitespaceAndComments()
+			if p.peek() == '{' {
+				subLayouts, subGuards, children, err := p.parseRouteBody()
+				if err != nil {
+					return nil, nil, nil, err
+				}
+				entries = append(entries, RouteEntry{
+					Kind:     RouteGroup,
+					Layouts:  append([]string{target}, subLayouts...),
+					Guards:   subGuards,
+					Children: children,
+					Line:     line,
+				})
+			} else {
+				layouts = append(layouts, target)
+			}
 		case "guard":
 			target, err := p.readQualifiedIdent()
 			if err != nil {
 				return nil, nil, nil, fmt.Errorf("guard: %w", err)
 			}
-			guards = append(guards, target)
+			p.skipWhitespaceAndComments()
+			if p.peek() == '{' {
+				subLayouts, subGuards, children, err := p.parseRouteBody()
+				if err != nil {
+					return nil, nil, nil, err
+				}
+				entries = append(entries, RouteEntry{
+					Kind:     RouteGroup,
+					Layouts:  subLayouts,
+					Guards:   append([]string{target}, subGuards...),
+					Children: children,
+					Line:     line,
+				})
+			} else {
+				guards = append(guards, target)
+			}
 		case "_":
 			if !p.consumeString("->") {
 				return nil, nil, nil, p.errf("expected '->' after '_' fallback route")
