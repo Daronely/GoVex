@@ -92,6 +92,22 @@ routes {
 
 Declaring `layout Main` in a `routes` block keeps `Main` mounted across route changes while swapping only the matched child route inside `<router.Outlet />`. Local `state` inside `Main` survives SPA navigation.
 
+To scope a layout (or `guard`) to only a subset of routes—without adding a URL prefix, and while allowing nested layouts—use a `{ ... }` block:
+
+```go
+routes {
+    "/" -> Home // rendered without Main
+
+    layout Main {
+        "/docs" -> Docs
+        layout DocsShell {
+            "/components/button" -> ButtonDoc // Main -> DocsShell -> ButtonDoc
+        }
+        _ -> NotFound
+    }
+}
+```
+
 ```go
 mod layouts
 
