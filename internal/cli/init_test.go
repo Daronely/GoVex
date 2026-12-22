@@ -342,3 +342,38 @@ func TestInitProjectFullstackTemplate(t *testing.T) {
 		t.Fatalf("expected output binary at %s: %v", outBin, err)
 	}
 }
+
+func TestInitProjectExtTemplate(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "my-ui")
+	res, err := InitProject(InitOptions{
+		Dir:      dir,
+		Template: "ext",
+	})
+	if err != nil {
+		t.Fatalf("InitProject(ext) failed: %v", err)
+	}
+	if res.Template != "ext" {
+		t.Fatalf("expected template ext, got %q", res.Template)
+	}
+	for _, rel := range []string{"_mod.gox", "entry.gox", "components/Button.gox", "examples/playground/_mod.gox", "examples/playground/App.gox", "README.md", "go.mod"} {
+		if _, err := os.Stat(filepath.Join(dir, rel)); err != nil {
+			t.Fatalf("missing %s: %v", rel, err)
+		}
+	}
+
+	b, err := NewBuilder(dir)
+	if err != nil {
+		t.Fatalf("NewBuilder: %v", err)
+	}
+	if _, err := b.Check(); err != nil {
+		t.Fatalf("b.Check on ext template failed: %v", err)
+	}
+
+	bPlayground, err := NewBuilder(filepath.Join(dir, "examples", "playground"))
+	if err != nil {
+		t.Fatalf("NewBuilder playground: %v", err)
+	}
+	if _, err := bPlayground.Check(); err != nil {
+		t.Fatalf("bPlayground.Check on ext template playground failed: %v", err)
+	}
+}

@@ -108,6 +108,15 @@ type goxTask struct {
 	data []byte
 }
 
+func hasNestedProjectManifest(dir string) bool {
+	for _, name := range []string{modfile.FileName, modfile.AltFileName, "go.mod"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 func runWorkerPool(n int, fn func(int)) {
 	if n <= 1 {
 		for i := 0; i < n; i++ {
@@ -484,6 +493,19 @@ func (b *Builder) walkGox(visit func(string, vex.Options) error) error {
 			name := d.Name()
 			if name == ".git" || name == ".gox" || name == "node_modules" || name == "dist" || name == "gen" {
 				return filepath.SkipDir
+			}
+			if path != b.ProjectDir && hasNestedProjectManifest(path) {
+				explicit := false
+				cleanPath := filepath.Clean(path)
+				for _, dir := range allowedDirs {
+					if cleanPath == dir || strings.HasPrefix(dir, cleanPath+string(filepath.Separator)) {
+						explicit = true
+						break
+					}
+				}
+				if !explicit {
+					return filepath.SkipDir
+				}
 			}
 			return nil
 		}
@@ -1336,6 +1358,9 @@ func (b *Builder) walkGoFiles(fn func(filePath string, fset *token.FileSet, f *a
 		if d.IsDir() {
 			name := d.Name()
 			if name == ".git" || name == ".gox" || name == "node_modules" || name == "dist" || name == "gen" {
+				return filepath.SkipDir
+			}
+			if p != b.ProjectDir && hasNestedProjectManifest(p) {
 				return filepath.SkipDir
 			}
 			return nil

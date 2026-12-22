@@ -10,7 +10,15 @@ Only the components a project actually imports are compiled (**import-level tree
 
 ---
 
-## 1. Package Layout
+## 1. Quick Start & Package Layout
+
+Scaffold a ready-to-publish extension repository in one command:
+
+```bash
+govex init my-govex-ui --template ext
+cd my-govex-ui
+govex dev --preview examples/playground.gox
+```
 
 A minimal GoVex package repository looks like this:
 

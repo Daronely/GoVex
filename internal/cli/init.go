@@ -62,8 +62,10 @@ func InitProject(opts InitOptions) (*InitResult, error) {
 		files = buildFlowTemplate(modName, appTitle)
 	case "fullstack":
 		files = buildFullstackTemplate(modName, appTitle)
+	case "ext":
+		files = buildExtTemplate(modName, appTitle)
 	default:
-		return nil, fmt.Errorf("unknown template %q (valid: \"app\", \"minimal\", \"flow\", \"fullstack\")", opts.Template)
+		return nil, fmt.Errorf("unknown template %q (valid: \"app\", \"minimal\", \"flow\", \"fullstack\", \"ext\")", opts.Template)
 	}
 	files = appendAIGuideFiles(files)
 
@@ -878,6 +880,136 @@ export component NotFound(nav *router.Nav) {
     font-weight: 500;
 }
 `,
+		},
+	}
+}
+
+func sanitizePkgIdent(name string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(name) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9' && b.Len() > 0) || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 {
+		return "ext"
+	}
+	return b.String()
+}
+
+func buildExtTemplate(modName, appTitle string) []scaffoldFile {
+	pkgName := sanitizePkgIdent(modName)
+	return []scaffoldFile{
+		{
+			relPath: ".gitignore",
+			content: ".gox/\ndist/\n*.exe\n",
+		},
+		{
+			relPath: "go.mod",
+			content: fmt.Sprintf("module %s\n\ngo 1.22\n", modName),
+		},
+		{
+			relPath: "_mod.gox",
+			content: fmt.Sprintf(`pkg {
+    name -> %q
+    entry -> "./entry.gox"
+}
+
+map {
+    components -> "./components/"
+}
+`, pkgName),
+		},
+		{
+			relPath: "entry.gox",
+			content: fmt.Sprintf(`mod %s
+
+from "components" export { Button }
+`, pkgName),
+		},
+		{
+			relPath: "components/Button.gox",
+			content: fmt.Sprintf(`mod components
+
+import (
+    "govex/runtime"
+    "govex/styles"
+)
+
+var btnStyle = styles.Style{
+    Display:    "inline-flex",
+    AlignItems: "center",
+    Padding:    "0.55rem 1rem",
+    Radius:     "0.5rem",
+    Bg:         "#2563eb",
+    Color:      "#ffffff",
+    FontWeight: "600",
+    Border:     "none",
+    Cursor:     "pointer",
+}
+
+/**
+ * Primary action button from %s.
+ */
+export component Button(onClick func() = nil, children runtime.Children = nil) {
+    return (
+        <button type="button" style={btnStyle} onClick={onClick}>
+            {children}
+        </button>
+    )
+}
+`, appTitle),
+		},
+		{
+			relPath: "examples/playground/go.mod",
+			content: fmt.Sprintf("module %s-playground\n\ngo 1.22\n", modName),
+		},
+		{
+			relPath: "examples/playground/_mod.gox",
+			content: fmt.Sprintf(`map {
+    %s -> local "../../"
+    root -> "./App.gox"
+}
+`, pkgName),
+		},
+		{
+			relPath: "examples/playground/App.gox",
+			content: fmt.Sprintf(`mod app
+
+from %q use { Button }
+
+export component App() {
+    state clicks = 0
+
+    return (
+        <main style="padding: 2rem; font-family: system-ui, sans-serif;">
+            <h1>%s Playground</h1>
+            <p>Clicks: {clicks}</p>
+            <Button onClick={() => clicks += 1}>Click me</Button>
+        </main>
+    )
+}
+`, pkgName, appTitle),
+		},
+		{
+			relPath: "README.md",
+			content: fmt.Sprintf(`# %s
+
+A reusable [GoVex](https://github.com/newoxanamerym/GoVex) extension package.
+
+## Develop & Preview
+
+`+"```bash"+`
+govex check
+govex dev examples/playground
+`+"```"+`
+
+## Install in a GoVex App
+
+`+"```bash"+`
+govex add github.com/your-name/%s
+`+"```"+`
+`, appTitle, modName),
 		},
 	}
 }

@@ -193,7 +193,7 @@ func printUsage() {
 	fmt.Println(`GoVex — Fullstack Go-First UI Framework (Compiler: Vex, Files: .gox)
 
 Usage:
-  govex init [dir] [--template app|minimal|flow|fullstack] [--force] Scaffold a new GoVex starter project
+  govex init [dir] [--template app|minimal|flow|fullstack|ext] [--force] Scaffold a new GoVex starter project
   govex dev [dir] [--port 3000] [--client-js] [--allow-local-ext] [--preview <file.gox>] Start dev server with live reload & zero-downtime proxy
   govex check [dir] [--allow-local-ext]            Check project sources without building a binary
   govex doctor [dir]                               Diagnose local environment and project setup
@@ -260,19 +260,19 @@ func runInit(args []string) error {
 			force = true
 		case arg == "--template" || arg == "-t":
 			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
-				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow|fullstack] [--force]")
+				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow|fullstack|ext] [--force]")
 			}
 			i++
 			tmpl = args[i]
 		case strings.HasPrefix(arg, "--template="):
 			tmpl = strings.TrimPrefix(arg, "--template=")
 			if strings.TrimSpace(tmpl) == "" {
-				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow|fullstack] [--force]")
+				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow|fullstack|ext] [--force]")
 			}
 		case strings.HasPrefix(arg, "-t="):
 			tmpl = strings.TrimPrefix(arg, "-t=")
 			if strings.TrimSpace(tmpl) == "" {
-				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow|fullstack] [--force]")
+				return fmt.Errorf("usage: govex init [dir] [--template app|minimal|flow|fullstack|ext] [--force]")
 			}
 		case strings.HasPrefix(arg, "-"):
 			return fmt.Errorf("unknown flag %q\nusage: govex init [dir] [--template app|minimal|flow|fullstack] [--force]", arg)

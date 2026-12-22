@@ -31,7 +31,7 @@ my-app/
 Minimum routed app = `go.mod` + `_mod.gox` (aliases for the folders you use) + `_app.gox` + one layout + one page. `public/` may be empty. `go.mod` needs only `module <name>` and `go 1.22`: do NOT add a `require` for GoVex, the toolchain supplies it (`import "github.com/newoxanamerym/GoVex/pkg/flow"` in your own Go files just works).
 Plain Go packages for stores/helpers can live anywhere in your module (conventionally `core/store`, `core/theme`).
 
-Templates: `govex init my-app` (routed, default), `--template minimal` (single `core/App.gox`), `--template flow` (routed + a `pkg/flow` store).
+Templates: `govex init my-app` (routed, default), `--template minimal` (single `core/App.gox`), `--template flow` (routed + a `pkg/flow` store), `--template fullstack` (custom `main.go` + `server/`), `--template ext` (reusable `pkg { ... }` extension with `examples/playground.gox`).
 Minimal apps have no `_app.gox`: the root component must be `export component App()` (no parameters) in `core/App.gox`.
 
 ## CLI
