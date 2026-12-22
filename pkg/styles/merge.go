@@ -87,6 +87,8 @@ func (s Style) Merge(override Style) Style {
 		Transform:           pick(s.Transform, override.Transform),
 		Transition:          pick(s.Transition, override.Transition),
 		Animation:           pick(s.Animation, override.Animation),
+		AnimationTimeline:   pick(s.AnimationTimeline, override.AnimationTimeline),
+		AnimationRange:      pick(s.AnimationRange, override.AnimationRange),
 		FontFamily:          pick(s.FontFamily, override.FontFamily),
 		FontSize:            pick(s.FontSize, override.FontSize),
 		FontWeight:          pick(s.FontWeight, override.FontWeight),
@@ -119,6 +121,8 @@ func (s Style) Merge(override Style) Style {
 		Disabled:            mergeStylePtr(s.Disabled, override.Disabled),
 		Dark:                mergeStylePtr(s.Dark, override.Dark),
 		ReducedMotion:       mergeStylePtr(s.ReducedMotion, override.ReducedMotion),
+		Starting:            mergeStylePtr(s.Starting, override.Starting),
+		Exit:                mergeStylePtr(s.Exit, override.Exit),
 	}
 	// GridTemplateColumns takes precedence over GridCols in appendCSS, so an
 	// override of one must drop the base's conflicting value of the other.
@@ -132,6 +136,13 @@ func (s Style) Merge(override Style) Style {
 	if len(baseFrames) > 0 || len(overrideFrames) > 0 {
 		out.Keyframes = mergeKeyframes(baseFrames, overrideFrames)
 	}
+	baseProps, overrideProps := s.propertyRules(), override.propertyRules()
+	if len(baseProps) > 0 || len(overrideProps) > 0 {
+		out.Properties = mergeProperties(baseProps, overrideProps)
+	}
+	if len(s.ThemeDefs) > 0 || len(override.ThemeDefs) > 0 {
+		out.ThemeDefs = mergeThemes(s.ThemeDefs, override.ThemeDefs)
+	}
 	// Merge overlapping selectors directly; cloning them first would discard a copy.
 	if len(s.Rules) > 0 || len(override.Rules) > 0 {
 		out.Rules = make(map[string]*Style, len(s.Rules)+len(override.Rules))
@@ -144,6 +155,17 @@ func (s Style) Merge(override Style) Style {
 			}
 		}
 	}
+	if len(s.Themes) > 0 || len(override.Themes) > 0 {
+		out.Themes = make(map[string]*Style, len(s.Themes)+len(override.Themes))
+		for k, v := range s.Themes {
+			out.Themes[k] = mergeStylePtr(v, override.Themes[k])
+		}
+		for k, v := range override.Themes {
+			if _, exists := s.Themes[k]; !exists {
+				out.Themes[k] = mergeStylePtr(nil, v)
+			}
+		}
+	}
 	if len(s.Container) > 0 || len(override.Container) > 0 {
 		out.Container = make(map[string]*Style, len(s.Container)+len(override.Container))
 		for k, v := range s.Container {
@@ -152,6 +174,17 @@ func (s Style) Merge(override Style) Style {
 		for k, v := range override.Container {
 			if _, exists := s.Container[k]; !exists {
 				out.Container[k] = mergeStylePtr(nil, v)
+			}
+		}
+	}
+	if len(s.Supports) > 0 || len(override.Supports) > 0 {
+		out.Supports = make(map[string]*Style, len(s.Supports)+len(override.Supports))
+		for k, v := range s.Supports {
+			out.Supports[k] = mergeStylePtr(v, override.Supports[k])
+		}
+		for k, v := range override.Supports {
+			if _, exists := s.Supports[k]; !exists {
+				out.Supports[k] = mergeStylePtr(nil, v)
 			}
 		}
 	}
@@ -207,6 +240,64 @@ func mergeKeyframes(base, override []Keyframes) []Keyframes {
 	}
 	for _, kf := range override {
 		add(kf)
+	}
+	return merged
+}
+
+func mergeProperties(base, override []CSSProperty) []CSSProperty {
+	merged := make([]CSSProperty, 0, len(base)+len(override))
+	idxByName := make(map[string]int, len(base)+len(override))
+	add := func(p CSSProperty) {
+		if idx, exists := idxByName[p.Name]; exists {
+			merged[idx] = p
+			return
+		}
+		idxByName[p.Name] = len(merged)
+		merged = append(merged, p)
+	}
+	for _, p := range base {
+		add(p)
+	}
+	for _, p := range override {
+		add(p)
+	}
+	return merged
+}
+
+func mergeThemes(base, override []Theme) []Theme {
+	merged := make([]Theme, 0, len(base)+len(override))
+	idxByKey := make(map[string]int, len(base)+len(override))
+	add := func(th Theme) {
+		key, _, ok := th.selector()
+		if !ok {
+			key = th.Name
+		}
+		if idx, exists := idxByKey[key]; exists {
+			if len(th.Vars) > 0 {
+				if merged[idx].Vars == nil {
+					merged[idx].Vars = make(map[string]string, len(th.Vars))
+				}
+				for k, v := range th.Vars {
+					merged[idx].Vars[k] = v
+				}
+			}
+			return
+		}
+		var varsCopy map[string]string
+		if len(th.Vars) > 0 {
+			varsCopy = make(map[string]string, len(th.Vars))
+			for k, v := range th.Vars {
+				varsCopy[k] = v
+			}
+		}
+		idxByKey[key] = len(merged)
+		merged = append(merged, Theme{Name: th.Name, Vars: varsCopy})
+	}
+	for _, th := range base {
+		add(th)
+	}
+	for _, th := range override {
+		add(th)
 	}
 	return merged
 }

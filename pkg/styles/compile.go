@@ -158,19 +158,241 @@ func writeRule(rules []byte, classOffsets []int, prefix, suffix string, sub *Sty
 	return closeRule(rules, classOffsets, mark, offs, sub, end)
 }
 
-func emitStyle(rules []byte, classOffsets []int, mediaPrefix, selPrefix, suffix string, sub *Style, mediaEnd string, depth int) ([]byte, []int) {
-	if sub == nil || depth > 4 {
+const maxEmitDepth = 12
+
+// CSSProperty defines a typed CSS @property custom property rule
+// (for example, animating a conic-gradient angle with syntax "<angle>").
+type CSSProperty struct {
+	Name         string
+	Syntax       string
+	Inherits     bool
+	InitialValue string
+}
+
+// DefineProperty creates a CSS @property rule.
+func DefineProperty(name, syntax, initialValue string, inherits bool) CSSProperty {
+	return CSSProperty{
+		Name:         name,
+		Syntax:       syntax,
+		Inherits:     inherits,
+		InitialValue: initialValue,
+	}
+}
+
+// CSS serializes CSSProperty into a deterministic `@property --name{...}` rule.
+// Returns "" if the name, syntax, or initial value is invalid.
+func (p CSSProperty) CSS() string {
+	name := strings.TrimSpace(p.Name)
+	if !strings.HasPrefix(name, "--") || len(name) <= 2 || !isSafeCSSIdent(name[2:]) {
+		return ""
+	}
+	syntax := strings.TrimSpace(p.Syntax)
+	if len(syntax) >= 2 && ((syntax[0] == '"' && syntax[len(syntax)-1] == '"') || (syntax[0] == '\'' && syntax[len(syntax)-1] == '\'')) {
+		syntax = strings.TrimSpace(syntax[1 : len(syntax)-1])
+	}
+	if !isSafePropertySyntax(syntax) {
+		return ""
+	}
+	initVal := strings.TrimSpace(p.InitialValue)
+	if syntax != "*" && initVal == "" {
+		return ""
+	}
+	if initVal != "" && !isSafeCSSValue(initVal) {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("@property ")
+	b.WriteString(name)
+	b.WriteString(`{syntax:"`)
+	b.WriteString(syntax)
+	b.WriteString(`";inherits:`)
+	b.WriteString(strconv.FormatBool(p.Inherits))
+	b.WriteByte(';')
+	if initVal != "" {
+		b.WriteString("initial-value:")
+		b.WriteString(initVal)
+		b.WriteByte(';')
+	}
+	b.WriteString("}\n")
+	return b.String()
+}
+
+// Theme defines a global `:root` or `[data-theme="<name>"]` CSS custom-property palette.
+type Theme struct {
+	Name string
+	Vars map[string]string
+}
+
+// DefineRootVars creates a `:root` CSS custom-property block.
+func DefineRootVars(vars map[string]string) Theme {
+	return Theme{Name: ":root", Vars: vars}
+}
+
+// DefineTheme creates a named `[data-theme="<name>"]` CSS custom-property block.
+func DefineTheme(name string, vars map[string]string) Theme {
+	return Theme{Name: name, Vars: vars}
+}
+
+// CompileThemes serializes one or more Theme palettes into deterministic CSS.
+func CompileThemes(themes ...Theme) string {
+	var b strings.Builder
+	for _, th := range themes {
+		b.WriteString(th.CSS())
+	}
+	return b.String()
+}
+
+func (t Theme) selector() (keyName, cssSel string, ok bool) {
+	n := strings.TrimSpace(t.Name)
+	if n == "" || n == ":root" {
+		return ":root", ":root", true
+	}
+	if isSafeCSSIdent(n) {
+		return n, `[data-theme="` + n + `"]`, true
+	}
+	return "", "", false
+}
+
+// CSS serializes Theme into a deterministic `:root{...}` or `[data-theme="..."]{...}` rule.
+// Returns "" when the theme name is invalid or no valid variables are present.
+func (t Theme) CSS() string {
+	_, cssSel, ok := t.selector()
+	if !ok || len(t.Vars) == 0 {
+		return ""
+	}
+	norm := make(map[string]string, len(t.Vars))
+	explicit := make(map[string]bool, len(t.Vars))
+	for rawK, rawV := range t.Vars {
+		k := strings.TrimSpace(rawK)
+		isExplicit := strings.HasPrefix(k, "--")
+		if !isExplicit && k != "" {
+			k = "--" + k
+		}
+		if len(k) <= 2 || !isSafeCSSIdent(k[2:]) {
+			continue
+		}
+		v := strings.TrimSpace(rawV)
+		if v == "" || !isSafeCSSValue(v) {
+			continue
+		}
+		if !isExplicit && explicit[k] {
+			continue
+		}
+		norm[k] = v
+		if isExplicit {
+			explicit[k] = true
+		}
+	}
+	if len(norm) == 0 {
+		return ""
+	}
+	keys := make([]string, 0, len(norm))
+	for k := range norm {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	b.WriteString(cssSel)
+	b.WriteByte('{')
+	for _, k := range keys {
+		b.WriteString(k)
+		b.WriteByte(':')
+		b.WriteString(norm[k])
+		b.WriteByte(';')
+	}
+	b.WriteString("}\n")
+	return b.String()
+}
+
+type emitCtx struct {
+	atPrefix     string
+	selPrefix    string
+	suffix       string
+	atEnd        string
+	depth        int
+	hasMedia     bool
+	hasContainer bool
+	hasSupports  bool
+	hasStarting  bool
+}
+
+func openExitRule(rules []byte, classOffsets []int, ec emitCtx) ([]byte, []int, int, int) {
+	mark, offs := len(rules), len(classOffsets)
+	rules = append(rules, ec.atPrefix...)
+	rules = append(rules, ec.selPrefix...)
+	rules = append(rules, '.')
+	classOffsets = append(classOffsets, len(rules))
+	rules = append(rules, compilePlaceholder...)
+	rules = append(rules, ec.suffix...)
+	rules = append(rules, "[data-gox-leaving],"...)
+	rules = append(rules, ec.selPrefix...)
+	rules = append(rules, "[data-gox-leaving] ."...)
+	classOffsets = append(classOffsets, len(rules))
+	rules = append(rules, compilePlaceholder...)
+	rules = append(rules, ec.suffix...)
+	rules = append(rules, '{')
+	return rules, classOffsets, mark, offs
+}
+
+func writeExitRule(rules []byte, classOffsets []int, ec emitCtx, sub *Style) ([]byte, []int) {
+	if sub == nil {
 		return rules, classOffsets
 	}
-	rules, classOffsets = writeRule(rules, classOffsets, mediaPrefix+selPrefix, suffix, sub, mediaEnd)
-	rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+":hover", sub.Hover, mediaEnd, depth+1)
-	rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+":focus", sub.Focus, mediaEnd, depth+1)
-	rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+":focus-visible", sub.FocusVisible, mediaEnd, depth+1)
-	rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+":active", sub.Active, mediaEnd, depth+1)
-	rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+":disabled", sub.Disabled, mediaEnd, depth+1)
-	if selPrefix == "" {
-		rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, "body.dark ", suffix, sub.Dark, mediaEnd, depth+1)
+	var mark, offs int
+	rules, classOffsets, mark, offs = openExitRule(rules, classOffsets, ec)
+	return closeRule(rules, classOffsets, mark, offs, sub, ec.atEnd)
+}
+
+func emitStyle(rules []byte, classOffsets []int, ec emitCtx, sub *Style, visiting []*Style) ([]byte, []int) {
+	if sub == nil || ec.depth > maxEmitDepth {
+		return rules, classOffsets
 	}
+	for _, v := range visiting {
+		if v == sub {
+			return rules, classOffsets
+		}
+	}
+	visiting = append(visiting, sub)
+	rules, classOffsets = writeRule(rules, classOffsets, ec.atPrefix+ec.selPrefix, ec.suffix, sub, ec.atEnd)
+
+	next := ec
+	next.depth = ec.depth + 1
+
+	next.suffix = ec.suffix + ":hover"
+	rules, classOffsets = emitStyle(rules, classOffsets, next, sub.Hover, visiting)
+	next.suffix = ec.suffix + ":focus"
+	rules, classOffsets = emitStyle(rules, classOffsets, next, sub.Focus, visiting)
+	next.suffix = ec.suffix + ":focus-visible"
+	rules, classOffsets = emitStyle(rules, classOffsets, next, sub.FocusVisible, visiting)
+	next.suffix = ec.suffix + ":active"
+	rules, classOffsets = emitStyle(rules, classOffsets, next, sub.Active, visiting)
+	next.suffix = ec.suffix + ":disabled"
+	rules, classOffsets = emitStyle(rules, classOffsets, next, sub.Disabled, visiting)
+	next.suffix = ec.suffix
+
+	if ec.selPrefix == "" {
+		next.selPrefix = "body.dark "
+		rules, classOffsets = emitStyle(rules, classOffsets, next, sub.Dark, visiting)
+		if len(sub.Themes) > 0 {
+			var keyScratch [8]string
+			keys := keyScratch[:0]
+			for k := range sub.Themes {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				child := sub.Themes[k]
+				name := strings.TrimSpace(k)
+				if child == nil || !isSafeCSSIdent(name) {
+					continue
+				}
+				next.selPrefix = `[data-theme="` + name + `"] `
+				rules, classOffsets = emitStyle(rules, classOffsets, next, child, visiting)
+			}
+		}
+		next.selPrefix = ec.selPrefix
+	}
+
 	if len(sub.Rules) > 0 {
 		var keyScratch [8]string
 		keys := keyScratch[:0]
@@ -183,20 +405,102 @@ func emitStyle(rules []byte, classOffsets []int, mediaPrefix, selPrefix, suffix 
 			if child == nil || !isSafeSelectorSuffix(k) {
 				continue
 			}
-			rules, classOffsets = emitStyle(rules, classOffsets, mediaPrefix, selPrefix, suffix+k, child, mediaEnd, depth+1)
+			next.suffix = ec.suffix + k
+			rules, classOffsets = emitStyle(rules, classOffsets, next, child, visiting)
 		}
+		next.suffix = ec.suffix
 	}
-	if mediaPrefix == "" {
-		rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 640px){", selPrefix, suffix, sub.Sm, "}}\n", depth+1)
-		rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 768px){", selPrefix, suffix, sub.Md, "}}\n", depth+1)
-		rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 1024px){", selPrefix, suffix, sub.Lg, "}}\n", depth+1)
-		rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 1280px){", selPrefix, suffix, sub.Xl, "}}\n", depth+1)
+
+	if !ec.hasMedia {
+		next.hasMedia = true
+		next.atEnd = "}" + ec.atEnd
+		next.atPrefix = ec.atPrefix + "@media (min-width: 640px){"
+		rules, classOffsets = emitStyle(rules, classOffsets, next, sub.Sm, visiting)
+		next.atPrefix = ec.atPrefix + "@media (min-width: 768px){"
+		rules, classOffsets = emitStyle(rules, classOffsets, next, sub.Md, visiting)
+		next.atPrefix = ec.atPrefix + "@media (min-width: 1024px){"
+		rules, classOffsets = emitStyle(rules, classOffsets, next, sub.Lg, visiting)
+		next.atPrefix = ec.atPrefix + "@media (min-width: 1280px){"
+		rules, classOffsets = emitStyle(rules, classOffsets, next, sub.Xl, visiting)
+		next.hasMedia = ec.hasMedia
+		next.atPrefix = ec.atPrefix
+		next.atEnd = ec.atEnd
 	}
+
+	if !ec.hasContainer && len(sub.Container) > 0 {
+		var keyScratch [8]string
+		keys := keyScratch[:0]
+		for k := range sub.Container {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		var qScratch [128]byte
+		next.hasContainer = true
+		next.atEnd = "}" + ec.atEnd
+		for _, k := range keys {
+			child := sub.Container[k]
+			if child == nil {
+				continue
+			}
+			q := appendContainerQuery(qScratch[:0], k)
+			if !isSafeContainerQuery(q) {
+				continue
+			}
+			next.atPrefix = ec.atPrefix + "@container " + string(q) + "{"
+			rules, classOffsets = emitStyle(rules, classOffsets, next, child, visiting)
+		}
+		next.hasContainer = ec.hasContainer
+		next.atPrefix = ec.atPrefix
+		next.atEnd = ec.atEnd
+	}
+
+	if !ec.hasSupports && len(sub.Supports) > 0 {
+		var keyScratch [8]string
+		keys := keyScratch[:0]
+		for k := range sub.Supports {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		var qScratch [128]byte
+		next.hasSupports = true
+		next.atEnd = "}" + ec.atEnd
+		for _, k := range keys {
+			child := sub.Supports[k]
+			if child == nil {
+				continue
+			}
+			q := appendSupportsQuery(qScratch[:0], k)
+			if !isSafeSupportsQuery(q) {
+				continue
+			}
+			next.atPrefix = ec.atPrefix + "@supports " + string(q) + "{"
+			rules, classOffsets = emitStyle(rules, classOffsets, next, child, visiting)
+		}
+		next.hasSupports = ec.hasSupports
+		next.atPrefix = ec.atPrefix
+		next.atEnd = ec.atEnd
+	}
+
+	if !ec.hasStarting && sub.Starting != nil {
+		next.hasStarting = true
+		next.atPrefix = ec.atPrefix + "@starting-style{"
+		next.atEnd = "}" + ec.atEnd
+		rules, classOffsets = emitStyle(rules, classOffsets, next, sub.Starting, visiting)
+		next.hasStarting = ec.hasStarting
+		next.atPrefix = ec.atPrefix
+		next.atEnd = ec.atEnd
+	}
+
+	if sub.Exit != nil {
+		rules, classOffsets = writeExitRule(rules, classOffsets, ec, sub.Exit)
+	}
+
 	return rules, classOffsets
 }
 
-// CompileClass compiles responsive, pseudo-state, dark-mode, and container rules into
-// a deterministic CSS class name (gx-xxxxxxxx) and stylesheet block.
+// CompileClass compiles responsive, pseudo-state, dark-mode, theme, container, supports,
+// starting-style, exit, and reduced-motion rules into a deterministic CSS class name
+// (gx-xxxxxxxx) and stylesheet block.
 // Returns ("", "") when HasRules() is false or no declarations are produced.
 func (s Style) CompileClass() (string, string) {
 	if !s.HasRules() {
@@ -207,16 +511,36 @@ func (s Style) CompileClass() (string, string) {
 	// the returned class name and stylesheet.
 	var rulesScratch [512]byte
 	var offsetScratch [16]int
+	var visitingScratch [maxEmitDepth + 2]*Style
 	rules := rulesScratch[:0]
 	classOffsets := offsetScratch[:0]
 
 	rules, classOffsets = writeRule(rules, classOffsets, "", "", &s, "}\n")
-	rules, classOffsets = emitStyle(rules, classOffsets, "", "", ":hover", s.Hover, "}\n", 1)
-	rules, classOffsets = emitStyle(rules, classOffsets, "", "", ":focus", s.Focus, "}\n", 1)
-	rules, classOffsets = emitStyle(rules, classOffsets, "", "", ":focus-visible", s.FocusVisible, "}\n", 1)
-	rules, classOffsets = emitStyle(rules, classOffsets, "", "", ":active", s.Active, "}\n", 1)
-	rules, classOffsets = emitStyle(rules, classOffsets, "", "", ":disabled", s.Disabled, "}\n", 1)
-	rules, classOffsets = emitStyle(rules, classOffsets, "", "body.dark ", "", s.Dark, "}\n", 1)
+	visiting := visitingScratch[:0]
+
+	rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{suffix: ":hover", atEnd: "}\n", depth: 1}, s.Hover, visiting)
+	rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{suffix: ":focus", atEnd: "}\n", depth: 1}, s.Focus, visiting)
+	rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{suffix: ":focus-visible", atEnd: "}\n", depth: 1}, s.FocusVisible, visiting)
+	rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{suffix: ":active", atEnd: "}\n", depth: 1}, s.Active, visiting)
+	rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{suffix: ":disabled", atEnd: "}\n", depth: 1}, s.Disabled, visiting)
+	rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{selPrefix: "body.dark ", atEnd: "}\n", depth: 1}, s.Dark, visiting)
+
+	if len(s.Themes) > 0 {
+		var keyScratch [8]string
+		keys := keyScratch[:0]
+		for k := range s.Themes {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			child := s.Themes[k]
+			name := strings.TrimSpace(k)
+			if child == nil || !isSafeCSSIdent(name) {
+				continue
+			}
+			rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{selPrefix: `[data-theme="` + name + `"] `, atEnd: "}\n", depth: 1}, child, visiting)
+		}
+	}
 
 	if len(s.Rules) > 0 {
 		var keyScratch [8]string
@@ -226,18 +550,18 @@ func (s Style) CompileClass() (string, string) {
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			sub := s.Rules[k]
-			if sub == nil || !isSafeSelectorSuffix(k) {
+			child := s.Rules[k]
+			if child == nil || !isSafeSelectorSuffix(k) {
 				continue
 			}
-			rules, classOffsets = emitStyle(rules, classOffsets, "", "", k, sub, "}\n", 1)
+			rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{suffix: k, atEnd: "}\n", depth: 1}, child, visiting)
 		}
 	}
 
-	rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 640px){", "", "", s.Sm, "}}\n", 1)
-	rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 768px){", "", "", s.Md, "}}\n", 1)
-	rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 1024px){", "", "", s.Lg, "}}\n", 1)
-	rules, classOffsets = emitStyle(rules, classOffsets, "@media (min-width: 1280px){", "", "", s.Xl, "}}\n", 1)
+	rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{atPrefix: "@media (min-width: 640px){", atEnd: "}}\n", depth: 1, hasMedia: true}, s.Sm, visiting)
+	rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{atPrefix: "@media (min-width: 768px){", atEnd: "}}\n", depth: 1, hasMedia: true}, s.Md, visiting)
+	rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{atPrefix: "@media (min-width: 1024px){", atEnd: "}}\n", depth: 1, hasMedia: true}, s.Lg, visiting)
+	rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{atPrefix: "@media (min-width: 1280px){", atEnd: "}}\n", depth: 1, hasMedia: true}, s.Xl, visiting)
 
 	if len(s.Container) > 0 {
 		var keyScratch [8]string
@@ -246,23 +570,47 @@ func (s Style) CompileClass() (string, string) {
 			keys = append(keys, k)
 		}
 		sort.Strings(keys)
+		var qScratch [128]byte
 		for _, k := range keys {
-			sub := s.Container[k]
-			if sub == nil {
+			child := s.Container[k]
+			if child == nil {
 				continue
 			}
-			mark := len(rules)
-			rules = append(rules, "@container "...)
-			queryStart := len(rules)
-			rules = appendContainerQuery(rules, k)
-			if !isSafeContainerQuery(rules[queryStart:]) {
-				rules = rules[:mark]
+			q := appendContainerQuery(qScratch[:0], k)
+			if !isSafeContainerQuery(q) {
 				continue
 			}
-			var offs int
-			rules, classOffsets, _, offs = openRule(rules, classOffsets, "{", "")
-			rules, classOffsets = closeRule(rules, classOffsets, mark, offs, sub, "}}\n")
+			rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{atPrefix: "@container " + string(q) + "{", atEnd: "}}\n", depth: 1, hasContainer: true}, child, visiting)
 		}
+	}
+
+	if len(s.Supports) > 0 {
+		var keyScratch [8]string
+		keys := keyScratch[:0]
+		for k := range s.Supports {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		var qScratch [128]byte
+		for _, k := range keys {
+			child := s.Supports[k]
+			if child == nil {
+				continue
+			}
+			q := appendSupportsQuery(qScratch[:0], k)
+			if !isSafeSupportsQuery(q) {
+				continue
+			}
+			rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{atPrefix: "@supports " + string(q) + "{", atEnd: "}}\n", depth: 1, hasSupports: true}, child, visiting)
+		}
+	}
+
+	if s.Starting != nil {
+		rules, classOffsets = emitStyle(rules, classOffsets, emitCtx{atPrefix: "@starting-style{", atEnd: "}}\n", depth: 1, hasStarting: true}, s.Starting, visiting)
+	}
+
+	if s.Exit != nil {
+		rules, classOffsets = writeExitRule(rules, classOffsets, emitCtx{atEnd: "}\n"}, s.Exit)
 	}
 
 	rules, classOffsets = writeRule(rules, classOffsets, "@media (prefers-reduced-motion: reduce){", "", s.ReducedMotion, "}}\n")
@@ -311,51 +659,129 @@ func (s Style) keyframeRules() []Keyframes {
 	return all
 }
 
-// CompileAtRules compiles attached @keyframes rules into deduplicated (key, css) pairs.
+// propertyRules gives compilation and merging the same view of both fields.
+func (s Style) propertyRules() []CSSProperty {
+	if s.Property == nil {
+		return s.Properties
+	}
+	if len(s.Properties) == 0 {
+		return []CSSProperty{*s.Property}
+	}
+	all := make([]CSSProperty, 0, len(s.Properties)+1)
+	all = append(all, *s.Property)
+	for _, p := range s.Properties {
+		if p.Name != s.Property.Name {
+			all = append(all, p)
+		}
+	}
+	return all
+}
+
+// CompileAtRules compiles attached @property, theme (:root / [data-theme]), and @keyframes rules
+// into deduplicated (key, css) pairs.
 func (s Style) CompileAtRules() (keys []string, rules []string) {
 	return s.CompileAtRulesIfMissing(nil)
 }
 
-// CompileAtRulesIfMissing compiles attached @keyframes rules, skipping any rule
-// whose key ("@keyframes <name>") already satisfies has(key).
+// CompileAtRulesIfMissing compiles attached @property, theme, and @keyframes rules,
+// skipping any rule whose key already satisfies has(key).
 func (s Style) CompileAtRulesIfMissing(has func(key string) bool) (keys []string, rules []string) {
-	frames := s.keyframeRules()
-	if len(frames) == 0 {
+	hasProps := s.Property != nil || len(s.Properties) > 0
+	hasThemes := len(s.ThemeDefs) > 0
+	hasFrames := s.Keyframe != nil || len(s.Keyframes) > 0
+	if !hasProps && !hasThemes && !hasFrames {
 		return nil, nil
 	}
-	if len(frames) == 1 {
-		name := strings.TrimSpace(frames[0].Name)
-		if name == "" {
-			return nil, nil
+
+	// Fast path for a single keyframe rule (common case).
+	if !hasProps && !hasThemes {
+		frames := s.keyframeRules()
+		if len(frames) == 1 {
+			name := strings.TrimSpace(frames[0].Name)
+			if name == "" {
+				return nil, nil
+			}
+			key := "@keyframes " + name
+			if has != nil && has(key) {
+				return nil, nil
+			}
+			css := frames[0].CSS()
+			if css == "" {
+				return nil, nil
+			}
+			return []string{key}, []string{css}
 		}
-		key := "@keyframes " + name
-		if has != nil && has(key) {
-			return nil, nil
-		}
-		css := frames[0].CSS()
-		if css == "" {
-			return nil, nil
-		}
-		return []string{key}, []string{css}
 	}
-	seen := make(map[string]bool, len(frames))
-	for _, kf := range frames {
-		name := strings.TrimSpace(kf.Name)
-		if name == "" || seen[name] {
-			continue
+
+	seen := make(map[string]bool)
+	if hasProps {
+		for _, p := range s.propertyRules() {
+			name := strings.TrimSpace(p.Name)
+			if name == "" {
+				continue
+			}
+			key := "@property " + name
+			if seen[key] {
+				continue
+			}
+			if has != nil && has(key) {
+				seen[key] = true
+				continue
+			}
+			css := p.CSS()
+			if css == "" {
+				continue
+			}
+			seen[key] = true
+			keys = append(keys, key)
+			rules = append(rules, css)
 		}
-		key := "@keyframes " + name
-		if has != nil && has(key) {
-			seen[name] = true
-			continue
+	}
+	if hasThemes {
+		for _, th := range s.ThemeDefs {
+			keyName, _, ok := th.selector()
+			if !ok {
+				continue
+			}
+			key := "@theme " + keyName
+			if seen[key] {
+				continue
+			}
+			if has != nil && has(key) {
+				seen[key] = true
+				continue
+			}
+			css := th.CSS()
+			if css == "" {
+				continue
+			}
+			seen[key] = true
+			keys = append(keys, key)
+			rules = append(rules, css)
 		}
-		css := kf.CSS()
-		if css == "" {
-			continue
+	}
+	if hasFrames {
+		for _, kf := range s.keyframeRules() {
+			name := strings.TrimSpace(kf.Name)
+			if name == "" {
+				continue
+			}
+			key := "@keyframes " + name
+			if seen[key] {
+				continue
+			}
+			if has != nil && has(key) {
+				seen[key] = true
+				continue
+			}
+			css := kf.CSS()
+			if css == "" {
+				continue
+			}
+			seen[key] = true
+			keys = append(keys, key)
+			rules = append(rules, css)
 		}
-		seen[name] = true
-		keys = append(keys, key)
-		rules = append(rules, css)
 	}
 	return keys, rules
 }
@@ -455,6 +881,50 @@ func isSafeContainerQuery[T string | []byte](q T) bool {
 	for i := 0; i < len(q); i++ {
 		switch q[i] {
 		case 0, '\r', '\n', '{', '}', ';', '<', '>':
+			return false
+		}
+	}
+	return true
+}
+
+func appendSupportsQuery(dst []byte, key string) []byte {
+	k := strings.TrimSpace(key)
+	if strings.HasPrefix(k, "(") || strings.HasPrefix(k, "not ") || strings.HasPrefix(k, "not(") || strings.HasPrefix(k, "selector(") {
+		return append(dst, k...)
+	}
+	dst = append(dst, '(')
+	dst = append(dst, k...)
+	return append(dst, ')')
+}
+
+func isSafeSupportsQuery[T string | []byte](q T) bool {
+	if len(q) == 0 {
+		return false
+	}
+	depth := 0
+	for i := 0; i < len(q); i++ {
+		switch q[i] {
+		case 0, '\r', '\n', '{', '}', ';', '<', '>':
+			return false
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth < 0 {
+				return false
+			}
+		}
+	}
+	return depth == 0
+}
+
+func isSafePropertySyntax(syntax string) bool {
+	if syntax == "" || strings.Contains(strings.ToLower(syntax), "</style") {
+		return false
+	}
+	for i := 0; i < len(syntax); i++ {
+		switch syntax[i] {
+		case 0, '\r', '\n', '"', '\'', '\\', '{', '}', ';':
 			return false
 		}
 	}

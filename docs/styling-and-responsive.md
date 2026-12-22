@@ -43,7 +43,7 @@ Use the fields below for CSS declarations. Each accepts a string, and `Style.CSS
 | Color and effects | `Bg`, `Color`, `Shadow`, `BackdropFilter`, `Filter`, `MixBlendMode`, `Opacity`, `ClipPath` |
 | Interaction | `Content`, `Cursor`, `PointerEvents`, `Visibility`, `UserSelect`, `Resize`, `Appearance`, `AccentColor`, `ListStyle` |
 | Outline | `Outline`, `OutlineColor`, `OutlineOffset` |
-| Motion | `Transform`, `Transition`, `Animation` |
+| Motion | `Transform`, `Transition`, `Animation`, `AnimationTimeline`, `AnimationRange` |
 | Font | `FontFamily`, `FontSize`, `FontWeight`, `FontStyle`, `FontVariantNumeric` |
 | Text | `TextAlign`, `TextDecoration`, `TextDecorationColor`, `TextUnderlineOffset`, `TextTransform`, `TextShadow`, `LineHeight`, `LetterSpacing`, `VerticalAlign` |
 | Wrapping | `WhiteSpace`, `TextOverflow`, `OverflowWrap`, `WordBreak` |
@@ -80,10 +80,19 @@ stickyHeader := styles.Style{
 | `Disabled *Style` | `.gx-...:disabled { ... }` |
 | `Rules map[string]*Style` | Scoped selectors such as `.gx-...::after` |
 | `Dark *Style` | `body.dark .gx-... { ... }` |
+| `Themes map[string]*Style` | `[data-theme="<name>"] .gx-... { ... }` |
+| `ThemeDefs []Theme` | Global `:root { ... }` / `[data-theme="<name>"] { ... }` variable palettes (deduplicated once per render pass) |
 | `ReducedMotion *Style` | `@media (prefers-reduced-motion: reduce) { .gx-... { ... } }` |
+| `Starting *Style` | `@starting-style { .gx-... { ... } }` (CSS entry transitions) |
+| `Exit *Style` | `.gx-...[data-gox-leaving], [data-gox-leaving] .gx-... { ... }` (exit animations before WebSocket DOM removal) |
+| `Property *CSSProperty` | One named `@property` rule |
+| `Properties []CSSProperty` | `@property --<name> { ... }` (deduplicated once per render pass) |
 | `Keyframe *Keyframes` | One named `@keyframes` rule |
 | `Keyframes []Keyframes` | `@keyframes <name> { ... }` (deduplicated once per render pass) |
 | `Container map[string]*Style` | `@container (min-width: ...) { .gx-... { ... } }` |
+| `Supports map[string]*Style` | `@supports (...) { .gx-... { ... } }` |
+
+Nested style blocks (`Dark`, `Themes`, `Sm`/`Md`/`Lg`/`Xl`, `Container`, `Supports`, `Rules`, `Hover`/`Focus`/..., `Starting`, `Exit`) can be stacked up to **12 levels deep**.
 
 ### Example
 
@@ -158,6 +167,79 @@ var AnimatedCard = styles.Style{
 ```
 
 For multiple rules, use the slice field, for example `Keyframes: []styles.Keyframes{RiseKeyframes, FadeKeyframes}`. If both fields define the same name, `Keyframe` wins. `base.Merge(override)` collects rules in the resulting `Keyframes` slice, with the override winning by name.
+
+### Typed Custom Properties (`@property`)
+
+Register typed CSS custom properties so browsers can smoothly interpolate values like angles or colors:
+
+```go
+var AngleProp = styles.DefineProperty("--angle", "<angle>", "0deg", false)
+var SpinAngle = styles.DefineKeyframes("spin-angle", map[string]styles.Style{
+    "from": {Extra: map[string]string{"--angle": "0deg"}},
+    "to":   {Extra: map[string]string{"--angle": "360deg"}},
+})
+
+var NeonCard = styles.Style{
+    Property:  &AngleProp,
+    Keyframe:  &SpinAngle,
+    Border:    "2px solid transparent",
+    Bg:        "conic-gradient(from var(--angle), #38bdf8, #a855f7, #38bdf8) border-box",
+    Animation: "spin-angle 3s linear infinite",
+}
+```
+
+### Entry & Exit Animations (`Starting` / `Exit`)
+
+Use `Starting` for native `@starting-style` entry transitions and `Exit` for exit animations before a WebSocket patch removes an element from the DOM (`client.js` automatically applies `data-gox-leaving`, preserves removed stylesheet rules until the transition/animation finishes, and respects `prefers-reduced-motion`):
+
+```go
+var ToastStyle = styles.Style{
+    Opacity:    "1",
+    Transform:  "translateY(0)",
+    Transition: "opacity 200ms ease, transform 200ms ease",
+    Starting:   &styles.Style{Opacity: "0", Transform: "translateY(8px)"},
+    Exit:       &styles.Style{Opacity: "0", Transform: "translateY(8px)"},
+}
+```
+
+### Multi-Theme Palettes (`:root`, `[data-theme="..."]`, and `styles.Var`)
+
+Define global CSS custom-property themes and reference them with `styles.Var(...)`. Attach them to a root style via `ThemeDefs` (or serialize them with `styles.CompileThemes(...)`), and override individual styles per theme via `Themes`:
+
+```go
+var LightPalette = styles.DefineRootVars(map[string]string{
+    "surface": "#ffffff",
+    "ink":     "#0f172a",
+})
+var OceanPalette = styles.DefineTheme("ocean", map[string]string{
+    "surface": "#082f49",
+    "ink":     "#e0f2fe",
+})
+
+var Shell = styles.Style{
+    ThemeDefs: []styles.Theme{LightPalette, OceanPalette},
+    Bg:        styles.Var("surface", "#fff"),
+    Color:     styles.Var("ink"),
+    Themes: map[string]*styles.Style{
+        "ocean": {Border: "1px solid #0284c7"},
+    },
+}
+```
+
+### Feature Queries (`Supports`) and Scroll-Driven Animations
+
+```go
+var Reveal = styles.Style{
+    Opacity: "1",
+    Supports: map[string]*styles.Style{
+        "animation-timeline: view()": {
+            Animation:         "fade-in linear both",
+            AnimationTimeline: "view()",
+            AnimationRange:    "entry 0% cover 40%",
+        },
+    },
+}
+```
 
 ---
 

@@ -60,36 +60,38 @@ type Style struct {
 	PaddingBottom   string
 	PaddingLeft     string
 
-	Bg             string
-	Color          string
-	Border         string
-	BorderTop      string
-	BorderRight    string
-	BorderBottom   string
-	BorderLeft     string
-	BorderColor    string
-	BorderCollapse string
-	Radius         string
-	Shadow         string
-	BackdropFilter string
-	Filter         string
-	MixBlendMode   string
-	Opacity        string
-	Content        string
-	Cursor         string
-	PointerEvents  string
-	Visibility     string
-	UserSelect     string
-	Outline        string
-	OutlineColor   string
-	OutlineOffset  string
-	Resize         string
-	Appearance     string
-	AccentColor    string
-	ListStyle      string
-	Transform      string
-	Transition     string
-	Animation      string
+	Bg                string
+	Color             string
+	Border            string
+	BorderTop         string
+	BorderRight       string
+	BorderBottom      string
+	BorderLeft        string
+	BorderColor       string
+	BorderCollapse    string
+	Radius            string
+	Shadow            string
+	BackdropFilter    string
+	Filter            string
+	MixBlendMode      string
+	Opacity           string
+	Content           string
+	Cursor            string
+	PointerEvents     string
+	Visibility        string
+	UserSelect        string
+	Outline           string
+	OutlineColor      string
+	OutlineOffset     string
+	Resize            string
+	Appearance        string
+	AccentColor       string
+	ListStyle         string
+	Transform         string
+	Transition        string
+	Animation         string
+	AnimationTimeline string
+	AnimationRange    string
 
 	FontFamily          string
 	FontSize            string
@@ -128,10 +130,24 @@ type Style struct {
 	Disabled      *Style
 	Dark          *Style
 	ReducedMotion *Style
+	Starting      *Style
+	Exit          *Style
 
 	// Rules attaches scoped sub-selectors (e.g. "::after", " h2", " > li", "[aria-current]")
 	// emitted as `.gx-xxxx<key>{...}` in CompileClass.
 	Rules map[string]*Style
+
+	// Themes attaches per-theme selector overrides keyed by theme name
+	// (e.g. "ocean" -> `[data-theme="ocean"] .gx-xxxx{...}`).
+	Themes map[string]*Style
+
+	// ThemeDefs attaches global `:root` / `[data-theme="..."]` CSS custom-property palettes.
+	ThemeDefs []Theme
+
+	// Property attaches a single CSS @property rule. It takes precedence over the same name in Properties.
+	Property *CSSProperty
+	// Properties attaches named CSS @property rules required by this style.
+	Properties []CSSProperty
 
 	// Keyframe attaches a single rule. It takes precedence over the same name in Keyframes.
 	Keyframe *Keyframes
@@ -140,6 +156,9 @@ type Style struct {
 
 	// Container holds native CSS container queries keyed by min-width (e.g. "480px" or "card 480px").
 	Container map[string]*Style
+
+	// Supports holds native CSS @supports feature queries keyed by condition (e.g. "animation-timeline: view()").
+	Supports map[string]*Style
 
 	// Extra allows any raw CSS property not yet covered by a typed field.
 	Extra map[string]string
@@ -253,6 +272,8 @@ func (s *Style) appendCSS(dst []byte) []byte {
 	writeProp("transform", s.Transform)
 	writeProp("transition", s.Transition)
 	writeProp("animation", s.Animation)
+	writeProp("animation-timeline", s.AnimationTimeline)
+	writeProp("animation-range", s.AnimationRange)
 
 	writeProp("font-family", s.FontFamily)
 	writeProp("font-size", s.FontSize)
@@ -316,10 +337,15 @@ func (s *Style) appendExtraCSS(dst []byte) []byte {
 }
 
 // HasRules reports whether the style defines responsive breakpoints, pseudo-states,
-// dark-mode overrides, reduced-motion rules, container queries, or keyframes requiring stylesheet injection.
+// dark-mode overrides, reduced-motion rules, starting/exit styles, themes, container/supports
+// queries, @property rules, or keyframes requiring stylesheet injection.
 func (s Style) HasRules() bool {
 	return s.Sm != nil || s.Md != nil || s.Lg != nil || s.Xl != nil ||
 		s.Hover != nil || s.Focus != nil || s.FocusVisible != nil || s.Active != nil ||
 		s.Disabled != nil || s.Dark != nil || s.ReducedMotion != nil ||
-		len(s.Rules) > 0 || len(s.Container) > 0 || s.Keyframe != nil || len(s.Keyframes) > 0
+		s.Starting != nil || s.Exit != nil ||
+		len(s.Rules) > 0 || len(s.Themes) > 0 || len(s.ThemeDefs) > 0 ||
+		len(s.Container) > 0 || len(s.Supports) > 0 ||
+		s.Property != nil || len(s.Properties) > 0 ||
+		s.Keyframe != nil || len(s.Keyframes) > 0
 }

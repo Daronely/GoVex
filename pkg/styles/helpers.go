@@ -136,6 +136,19 @@ func TextGlow(blur, color string) Style {
 	return Style{TextShadow: "0 0 " + blur + " " + color}
 }
 
+// Var formats a CSS custom property reference (e.g. Var("surface") -> "var(--surface)",
+// Var("surface", "#fff") -> "var(--surface, #fff)").
+func Var(name string, fallback ...string) string {
+	n := strings.TrimSpace(name)
+	if n != "" && !strings.HasPrefix(n, "--") {
+		n = "--" + n
+	}
+	if len(fallback) > 0 && strings.TrimSpace(fallback[0]) != "" {
+		return "var(" + n + ", " + strings.TrimSpace(fallback[0]) + ")"
+	}
+	return "var(" + n + ")"
+}
+
 // Unit helpers (Flutter EdgeInsets-inspired)
 func Px(n int) string         { return fmt.Sprintf("%dpx", n) }
 func Rem(n float64) string    { return fmt.Sprintf("%grem", n) }
