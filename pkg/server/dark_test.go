@@ -1,6 +1,8 @@
 package server
 
 import (
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -36,5 +38,66 @@ func TestToggleDarkRespectsSyncedClientPreferenceWithoutRenderRead(t *testing.T)
 	dark, set, persist := ctx.DarkState()
 	if dark || !set || !persist {
 		t.Fatalf("unexpected DarkState after toggle: dark=%v set=%v persist=%v", dark, set, persist)
+	}
+}
+
+type darkToggleTestComp struct {
+	ctx *goxrt.Context
+}
+
+func (c *darkToggleTestComp) Render(w io.Writer) error {
+	label := "Dark"
+	if c.ctx.Dark() {
+		label = "Light"
+	}
+	c.ctx.RegisterHandler("toggle", func([]any) {
+		c.ctx.ToggleDark(true)
+	})
+	_, err := fmt.Fprintf(w, `<button type="button" data-gox-on-click="toggle">%s</button>`, label)
+	return err
+}
+
+func TestWSDarkMessageSyncsServerContext(t *testing.T) {
+	app := New("dark-test", func(ctx *goxrt.Context) goxrt.Component {
+		return &darkToggleTestComp{ctx: ctx}
+	})
+
+	srv := httptest.NewServer(app)
+	defer srv.Close()
+
+	conn, br := dialTestWS(t, srv.URL)
+	defer conn.Close()
+
+	initMsg := readTestWSMessage(t, br)
+	if !strings.Contains(initMsg.HTML, ">Dark</button>") {
+		t.Fatalf("expected initial Dark label, got: %+v", initMsg)
+	}
+
+	// Browser syncs persisted localStorage["gox-dark"] === "1".
+	darkTrue := true
+	sendTestWSMessage(t, conn, clientMessage{
+		Type: "dark",
+		Dark: &darkTrue,
+	})
+
+	synced := readTestWSMessage(t, br)
+	if synced.Type != "patch" || !strings.Contains(synced.HTML, ">Light</button>") {
+		t.Fatalf("expected patch updating label to Light after dark sync, got: %+v", synced)
+	}
+
+	// First click on ToggleDark(true) must flip true -> false immediately.
+	sendTestWSMessage(t, conn, clientMessage{
+		Type: "event",
+		ID:   "toggle",
+		Gen:  synced.Gen,
+		Seq:  1,
+	})
+
+	toggled := readTestWSMessage(t, br)
+	if toggled.Type != "patch" || !strings.Contains(toggled.HTML, ">Dark</button>") {
+		t.Fatalf("expected first click to switch label back to Dark, got: %+v", toggled)
+	}
+	if toggled.Dark == nil || toggled.Dark.Enabled || !toggled.Dark.Persist {
+		t.Fatalf("expected dark payload {enabled:false, persist:true}, got: %+v", toggled.Dark)
 	}
 }

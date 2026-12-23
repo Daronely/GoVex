@@ -297,7 +297,7 @@ func (a *App) handleWS(w http.ResponseWriter, r *http.Request) {
 				sess.coalesceBind(msg)
 			}
 
-		case "event", "recover", "navigate", "viewport":
+		case "event", "recover", "navigate", "viewport", "dark":
 			select {
 			case sess.events <- msg:
 			default:
